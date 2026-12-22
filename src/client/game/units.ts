@@ -116,7 +116,8 @@ export class Units {
   /** ถูกตี: กระพริบ สะท้าน */
   strike(u: Unit, yaw: number, pow: number) { // ตัวใหญ่โดนรุมจะไม่ขาววาบตลอดเวลา
     const big = u.def.tier === 2, soft = pow < 0.2; if (u.cu && this.t - u.flashAt > (big ? 0.24 : 0.1)) { u.flashAt = this.t; u.cu.flash = Math.max(u.cu.flash, soft ? (big ? 0.14 : 0.35) : big ? 0.42 : 0.85); } u.hurtAt = this.t; u.shake = Math.min(1, u.shake + 0.35 + pow * 0.4); if (u.def.tier === 0 && !u.atk && u.st !== ST.stagger && u.cu && u.stagT <= 0) { u.cu.play('hit', { loop: false, restart: true, fade: 0.04, speed: 1.5 }); u.stagT = 0.2; } void yaw; }
-  stagger(id: number, s: number, big: boolean) { const u = this.map.get(id); if (!u) return; this.halt(u); u.stagT = s; u.cu?.play(u.cu.model.clips.has('stagger') ? 'stagger' : 'hit', { loop: big, restart: true, fade: 0.06, speed: big ? 1 : 0.8 }); if (big) { this.fx.word('เสียหลัก!', u.x, u.y + u.h + 0.5, u.z, COL.gold, 1.3); this.fx.halo(u.x, u.mid, u.z, u.h * 0.7, COL.gold, 0.35, 1.6); this.fx.sound('break', u.x, u.z); } }
+  /** คำว่าเสียหลักของทหารเงาขึ้นทีละตัว ไม่ทับกันเต็มลาน */ private saidAt = -9;
+  stagger(id: number, s: number, big: boolean) { const u = this.map.get(id); if (!u) return; this.halt(u); u.stagT = s; u.cu?.play(u.cu.model.clips.has('stagger') ? 'stagger' : 'hit', { loop: big, restart: true, fade: 0.06, speed: big ? 1 : 0.8 }); if (big) { if (u.boss || (!u.own && u.def.tier > 0) || this.t - this.saidAt > 0.9) { this.saidAt = this.t; this.fx.word('เสียหลัก!', u.x, u.y + u.h + 0.5, u.z, COL.gold, u.own ? 0.9 : 1.3); } this.fx.halo(u.x, u.mid, u.z, u.h * 0.7, COL.gold, 0.35, 1.6); this.fx.sound('break', u.x, u.z); } }
   launch(id: number) { const u = this.map.get(id); if (u) { u.hopT = 0.6; u.hopH = u.def.tier === 0 ? 1.5 : 0.5; } }
   remove(id: number, how: 'die' | 'fade' | 'gone') {
     const u = this.map.get(id); if (!u) return; this.halt(u); this.map.delete(id); if (u.boss) this.onBoss(null);

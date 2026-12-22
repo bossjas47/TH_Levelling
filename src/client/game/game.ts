@@ -60,7 +60,7 @@ export interface Screen {
 /** เพื่อนคนหนึ่งในฉาก */
 export class Mate {
   a: Actor | null = null; readonly buf: { t: number; x: number; z: number; yaw: number; mv: number }[] = [];
-  hp = 1; seen = 0; tm = 1; down = false; x = 0; z = 0; private key = ''; private gone = false; private calls: ((a: Actor) => void)[] = [];
+  hp = 1; seen = 0; tm = 1; down = false; /** ยังดึงขวัญได้ */ lift = true; x = 0; z = 0; private key = ''; private gone = false; private calls: ((a: Actor) => void)[] = [];
   constructor(readonly id: number, private g: Game) { this.dress(); }
   dress() {
     const p = this.g.peer(this.id); if (!p) return; if (p.cls === this.key) { this.a?.dress(p.look); return; } this.key = p.cls;
@@ -109,6 +109,7 @@ export class Game implements Host {
   glow(id: number) { return hex(AURAS[this.peer(id)?.look.aura ?? 0]!.hex, 1.45); }
   get hub() { return this.zone?.k === 'hub'; }
   /** กำลังนั่งดูประลอง ไม่ได้ลงสนาม */ get watching() { return this.zone?.k === 'duel' && !!this.zone.watch; }
+  /** ใช้กล้องคนดู: มานั่งดู หรือล้มในลานประลองจนไม่มีใครดึงขึ้นได้แล้ว */ get seated() { return this.watching || (this.out > 0 && performance.now() > this.out); } private out = 0; private sat = false;
   /** คนที่กล้องผู้ชมตามอยู่ (0 = ดูทั้งลาน) */ eye = 0; /** จุดที่กล้องผู้ชมสนใจ */ readonly seat = { x: 0, y: 0, z: 0, yaw: 0, d: 14, t: 0 }; /** ยกที่แต่ละฝั่งชนะ */ readonly score = new Map<number, number>();
   /** ผู้เล่นคนนี้อยู่ฝั่งตรงข้ามในลานประลองไหม */
   foeOf(id: number) { const m = this.hostile && !this.watching && id !== this.id ? this.mates.get(id) : null; return !!m && m.tm > 0 && m.tm !== this.me?.team; }
@@ -131,15 +132,15 @@ export class Game implements Host {
     if (this.ui.wheel.open) this.ui.wheel.feed(lx, ly); else this.cam.look(lx, ly); if (wh && !this.ui.wheel.open) { this.opts.dist = this.cam.dist = clamp(this.cam.dist + wh * 0.4, 3.2, 9.5); }
     let vis = real; if (fx.stop > 0) { fx.stop -= real; vis = real * 0.04; } const soft = me.slowmo > 0 ? real * 0.35 : vis;
     if (this.input.enabled) this.keys(me, real);
-    const W = this.watching ? this.watch(real) : null, at = W ? this.seat : me; me.frozen = this.frozen || !!W; if (this.hub) { const d = DUMMY(); me.combat = !!d && Math.hypot(d.x - me.x, d.z - me.z) < 8.5; av.combat = me.combat; }
+    const W = this.seated ? this.watch(real) : null, at = W ? this.seat : me; me.frozen = this.frozen || !!W; if (this.sat !== !!W) { this.sat = !!W; if (!W) { this.cam.hold = null; this.cam.snap(me.yaw); this.eye = 0; } else if (!this.watching) { this.cam.pitch = 0.5; this.seat.x = me.x; this.seat.z = me.z; for (const m of this.mates.values()) if (m.tm === me.team && !m.down) this.seatTo(m.id); } } if (this.hub) { const d = DUMMY(); me.combat = !!d && Math.hypot(d.x - me.x, d.z - me.z) < 8.5; av.combat = me.combat; }
     me.update(vis, real); av.update(vis); S.blobs.begin(); if (!av.has('veil')) S.blobs.put(me.x, me.y, me.z, 0.5, av.hop);
-    const R = now - this.units.delay, T = performance.now(); for (const m of this.mates.values()) { if (T - m.seen > 1600) { m.drop(); this.mates.delete(m.id); continue; } m.update(real, R); if (m.a?.av.group.visible && !m.a.has('veil')) S.blobs.put(m.x, m.a.y, m.z, 0.5, m.a.hop); }
+    const R = now - this.units.delay; for (const m of this.mates.values()) { if (this.heard - m.seen > 1600) { m.drop(); this.mates.delete(m.id); continue; } m.update(real, R); if (m.a?.av.group.visible && !m.a.has('veil')) S.blobs.put(m.x, m.a.y, m.z, 0.5, m.a.hop); }
     this.units.update(vis, now, S, v.fr); this.marks(now, real); fx.ear.x = at.x; fx.ear.z = at.z; fx.update(soft, real, now);
     const L = me.lock, B = this.boss, big = B && !B.dead && Math.hypot(B.x - me.x, B.z - me.z) < 30 ? clamp((B.h - 2.2) / 5, 0, 1) : 0, fast = me.mv === MV.sprint ? 1 : 0; this.rush += ((me.slowmo > 0 ? 0.9 : fast && !this.hub ? 0.35 : 0) - this.rush) * Math.min(1, real * 8);
     if (W) this.cam.update(real, this.seat, S, fx, W); else this.cam.update(real, { x: me.x, y: me.y + av.hop * 0.4, z: me.z, yaw: me.yaw }, S, fx, { lock: L ? { x: L.x, y: L.y, z: L.z, h: foeH(L) } : null, big, run: me.mv === MV.run || me.mv === MV.sprint, follow: true, fast });
     v.aim(); S.update(real, v.cam, v.fr, me); S.blobs.end();
     const e = this.sound.ear; e.x = at.x; e.z = at.z; e.yaw = this.cam.yaw;
-    const u = v.post.u; this.hurt = Math.max(0, this.hurt - real * 2.4); u.uHurt!.value = Math.min(1, this.hurt); const low = av.down ? 1 : me.hp / me.mx < 0.3 ? 1 - me.hp / me.mx / 0.3 : 0; u.uLow!.value += ((this.hub ? 0 : low) - u.uLow!.value) * Math.min(1, real * 4); u.uRush!.value = this.rush;
+    const u = v.post.u; this.hurt = Math.max(0, this.hurt - real * 2.4); u.uHurt!.value = Math.min(1, this.hurt); const low = W ? 0 : av.down ? 1 : me.hp / me.mx < 0.3 ? 1 - me.hp / me.mx / 0.3 : 0; u.uLow!.value += ((this.hub ? 0 : low) - u.uLow!.value) * Math.min(1, real * 4); u.uRush!.value = this.rush;
     if (this.flash.w > 0) this.flash.w = Math.max(0, this.flash.w - real * 3); (u.uFlash!.value as THREE.Vector4).copy(this.flash);
     if ((this.scanAt -= real) <= 0) { this.scanAt = 0.1; this.scan(me, now); this.music(me); }
     v.draw(S.scene, soft);
@@ -162,14 +163,14 @@ export class Game implements Host {
   /** ฉายแสงขาววาบ */
   private blink(c: THREE.Color | number, a: number) { const k = new THREE.Color(c as number); this.flash.set(k.r, k.g, k.b, a); }
   private music(me: Me) {
-    const z = this.zone!, o = this.watching ? this.seat : me; let near = this.watching ? 2 : 0; if (z.k !== 'hub') for (const f of me.foes) if (Math.hypot(f.x - o.x, f.z - o.z) < 22) near++;
+    const z = this.zone!, o = this.seated ? this.seat : me; let near = this.seated ? 2 : 0; if (z.k !== 'hub') for (const f of me.foes) if (Math.hypot(f.x - o.x, f.z - o.z) < 22) near++;
     this.sound.heat = Math.min(1, near / 5); this.sound.music(z.k === 'hub' ? 'hub' : z.k === 'duel' ? 'duel' : this.boss && !this.boss.dead ? 'boss' : 'gate', z.g ? GATE_IDS.indexOf(z.g) : 0);
   }
 
   // ================================================================ ปุ่ม
   private keys(me: Me, real: number) {
     const i = this.input, A = this.act; if (me.av.down) { this.hold = 0; return; }
-    if (i.take('swap', 300)) this.swap(me); if (i.take('domain', 300)) this.domain(me); if (i.take('hp')) this.potion('hp'); if (i.take('mp')) this.potion('mp'); if (i.take('next')) this.next(me);
+    if (i.take('swap', 300)) this.swap(me); if (i.take('domain', 300)) this.domain(me); if (i.take('hp')) this.potion('hp'); if (i.take('mp')) this.potion('mp'); if (!this.watching && i.take('next')) this.next(me);
     if (this.carving && (i.held('dodge') || av(me).down)) this.stopCarve();
     if (this.carving) { this.hold = 0; return; }
     if (A?.hold) { if (i.held('use')) { this.hold += real; if (this.hold >= A.hold) { this.hold = 0; i.lift('use'); A.go(); } } else this.hold = 0; } else { this.hold = 0; if (A && i.take('use', 350)) A.go(); }
@@ -198,13 +199,15 @@ export class Game implements Host {
     if (!me.av.down && !this.carving) {
       if (this.watching) add(0, 1, 0, () => ({ key: 'seat', text: 'เลิกดู', sub: 'กดค้างไว้', hold: 0.8, icon: 'door', go: () => this.net.send({ t: 'leave' }) }));
       else if (this.hub) for (const s of SPOTS) { const a = SPOT_ACT[s.act]; if (a) add(d(s), s.r, 0, () => a(this, s)); }
-      else if (this.stage instanceof GateStage) {
-        const G = this.stage;
-        for (const m of this.mates.values()) if (m.down) add(d(m), 3.4, 20, () => ({ key: `lift${m.id}`, text: `ดึงขวัญ ${this.name(m.id)}`, sub: 'กดค้างไว้', hold: 1.1, icon: 'thread', go: () => this.net.send({ t: 'lift', id: m.id }) }));
-        for (const c of this.corpses.values()) if (c.left > 0 && c.end > now + 300) add(d(c), 4.4, c.tier * 2 + 4, () => ({ key: `c${c.id}`, text: `ฉลุเงา ${MOBS[c.k]!.name}`, sub: c.tier ? `เลเวล ${c.lv}${carveTries(c.tier) > 1 ? ` · เหลือ ${c.left} ครั้ง` : ''}` : `เลเวล ${c.lv}`, icon: 'chisel', go: () => this.carve(c) }));
-        G.dun.chests.forEach((c, i) => { if (!this.opened.has(i) && G.state[c.room] === 2) add(d(c), 3.3, 3, () => ({ key: `h${i}`, text: 'เปิดหีบ', icon: 'box', go: () => this.net.send({ t: 'chest', i }) })); });
-        const s = G.dun.shrine; if (me.cd('rest') <= 0) add(d(s), 3.6, 0, () => ({ key: 'rest', text: 'พักที่โคมไฟ', sub: 'ฟื้นเต็มทั้งทีม และเป็นจุดเริ่มใหม่', icon: 'sun', go: () => { me.setCd('rest', 6); this.net.send({ t: 'rest' }); } }));
-        if (G.exitOn) add(Math.hypot(G.exit.position.x - x, G.exit.position.z - z), 3.2, 1, () => ({ key: 'exit', text: 'กลับพระนคร', icon: 'door', go: () => this.net.send({ t: 'leave' }) }));
+      else {
+        const G = this.stage, us = me.team;
+        for (const m of this.mates.values()) if (m.down && m.lift && m.tm === us) add(d(m), 3.4, 20, () => ({ key: `lift${m.id}`, text: `ดึงขวัญ ${this.name(m.id)}`, sub: 'กดค้างไว้', hold: 1.1, icon: 'thread', go: () => this.net.send({ t: 'lift', id: m.id }) }));
+        if (G instanceof GateStage) {
+          for (const c of this.corpses.values()) if (c.left > 0 && c.end > now + 300) add(d(c), 4.4, c.tier * 2 + 4, () => ({ key: `c${c.id}`, text: `ฉลุเงา ${MOBS[c.k]!.name}`, sub: c.tier ? `เลเวล ${c.lv}${carveTries(c.tier) > 1 ? ` · เหลือ ${c.left} ครั้ง` : ''}` : `เลเวล ${c.lv}`, icon: 'chisel', go: () => this.carve(c) }));
+          G.dun.chests.forEach((c, i) => { if (!this.opened.has(i) && G.state[c.room] === 2) add(d(c), 3.3, 3, () => ({ key: `h${i}`, text: 'เปิดหีบ', icon: 'box', go: () => this.net.send({ t: 'chest', i }) })); });
+          const s = G.dun.shrine; if (me.cd('rest') <= 0) add(d(s), 3.6, 0, () => ({ key: 'rest', text: 'พักที่โคมไฟ', sub: 'ฟื้นเต็มทั้งทีม และเป็นจุดเริ่มใหม่', icon: 'sun', go: () => { me.setCd('rest', 6); this.net.send({ t: 'rest' }); } }));
+          if (G.exitOn) add(Math.hypot(G.exit.position.x - x, G.exit.position.z - z), 3.2, 1, () => ({ key: 'exit', text: 'กลับพระนคร', icon: 'door', go: () => this.net.send({ t: 'leave' }) }));
+        }
       }
     }
     const a = A as Act | null; if (a?.key !== this.act?.key) this.hold = 0; this.act = a;
@@ -238,7 +241,7 @@ export class Game implements Host {
   private async enter(m: Msg<'zone'>) {
     const n = ++this.loadN, same = this.zone?.id === m.id && m.k === 'gate' && this.stage instanceof GateStage, old = this.stage, g = m.g ? GATES[m.g] : null; this.zone = m; this.busyLoad = true; this.input.reset(); this.stopCarve(); this.ui.close();
     this.ui.load(true, g ? `เกต ${g.id} · ${g.name}` : m.k === 'duel' ? 'ลานประลอง' : 'พระนคร', g?.intro ?? (m.k === 'duel' ? 'วัดกันที่ฝีมือ ค่าสถานะของทุกคนถูกปรับให้เท่ากัน' : ''), g ? this.gateIcon(g.id) : m.k === 'duel' ? 'duel' : 'crown');
-    for (const x of this.mates.values()) x.drop(); this.mates.clear(); this.units.clear(); this.fx.clear(); this.corpses.clear(); this.fields.clear(); this.seal = null; this.boss = null; this.act = null; this.frozen = false; this.fell = 0; this.hostile = m.k === 'duel'; this.ui.fall(false); this.ui.wipe(false); if (!same) { this.opened.clear(); this.cleared = null; }
+    for (const x of this.mates.values()) x.drop(); this.mates.clear(); this.units.clear(); this.fx.clear(); this.corpses.clear(); this.fields.clear(); this.seal = null; this.boss = null; this.act = null; this.frozen = false; this.fell = this.out = 0; this.sat = false; this.hostile = m.k === 'duel'; this.ui.fall(false); this.ui.wipe(false); if (!same) { this.opened.clear(); this.cleared = null; }
     try {
       const h = this.hero!, kinds = new Set<string>(); if (g) { for (const [k] of g.mobs) kinds.add(k); for (const k of g.elites) kinds.add(k); kinds.add(g.boss); }
       if (m.k !== 'hub') for (const s of h.army) if (h.team.includes(s.u)) kinds.add(s.k);
@@ -261,9 +264,10 @@ export class Game implements Host {
   }
 
   // ================================================================ ข้อความจากเซิร์ฟเวอร์
+  /** เวลาที่ได้รับภาพสนามล่าสุด */ private heard = 0;
   private snap(t: number, l: SnapUnit[]) {
-    if (this.busyLoad) return;
-    for (const s of l) { if (s.id === this.id) continue; if (s.id < 17) { let m = this.mates.get(s.id); if (!m) { if (!this.peer(s.id)) continue; m = new Mate(s.id, this); m.tm = this.hostile ? this.side(s.id) : 1; m.x = s.x; m.z = s.z; this.mates.set(s.id, m); } m.snap(t, s); } else this.units.snap(t, s); }
+    if (this.busyLoad) return; this.heard = performance.now();
+    for (const s of l) { if (s.id === this.id) continue; if (s.id < 17) { let m = this.mates.get(s.id); if (!m) { if (!this.peer(s.id)) continue; m = new Mate(s.id, this); m.tm = this.hostile ? this.side(s.id) : 1; m.down = s.st === MV.down; m.x = s.x; m.z = s.z; this.mates.set(s.id, m); } m.snap(t, s); } else this.units.snap(t, s); }
   }
   /** กันคำซ้ำถี่เกินไป */
   private once(k: string, ms: number) { const t = performance.now(); if (t - (this.word.get(k) ?? -1e9) < ms) return false; this.word.set(k, t); return true; }
@@ -274,17 +278,17 @@ export class Game implements Host {
       if (u) {
         const mine = src === this.id, y = u.y + u.hop + (u.meta.hover ?? 0) * 0.6 + u.h * rnd(0.55, 0.85), X = u.x + rnd(-0.3, 0.3) * u.r, Z = u.z + rnd(-0.3, 0.3) * u.r, w = yawTo(u.x - (mine ? me.x : (S ?? this.actor(src))?.x ?? u.x), u.z - (mine ? me.z : (S ?? this.actor(src))?.z ?? u.z));
         if (f & D.heal) { if (n > 0 && this.once(`h${id}`, 500)) fx.heal(u.x, u.y, u.z, undefined, 4); continue; } if (f & D.immune) { if (this.once(`i${id}`, 700)) { fx.word('อมตะ', u.x, y + 0.4, u.z, COL.amber, 1); this.sound.play('guard', u.x, u.z, 0.6); } continue; }
-        if (mine || this.watching || (u.tm !== me.team && (u.x - me.x) ** 2 + (u.z - me.z) ** 2 < 170)) fx.number(n, X, y, Z, f & D.dot ? 'dot' : mine ? (f & D.crit ? 'crit' : 'mine') : S ? 'shade' : 'other', id); if (f & D.weak && mine && this.once(`w${id}`, 1500)) fx.word('จุดอ่อน', u.x, y + 0.7, u.z, COL.gold, 0.9);
+        if (mine || this.seated || (u.tm !== me.team && (u.x - me.x) ** 2 + (u.z - me.z) ** 2 < 170)) fx.number(n, X, y, Z, f & D.dot ? 'dot' : mine ? (f & D.crit ? 'crit' : 'mine') : S ? 'shade' : 'other', id); if (f & D.weak && mine && this.once(`w${id}`, 1500)) fx.word('จุดอ่อน', u.x, y + 0.7, u.z, COL.gold, 0.9);
         if (mine) { if (f & D.crit) { fx.star(X, y, Z, 1.1, COL.crit); this.sound.play('crit', u.x, u.z, 0.6); } } else if (!(f & D.dot)) { this.units.strike(u, w, 0.15); if (this.once(`f${id}`, 90)) { const a = this.actor(src), c = a?.glow ?? S?.glow ?? COL.white; fx.impact(X, y, Z, w, c, { kind: a ? IMPACT[a.cls] : 'cut', pow: 0.12, glow: u.glow }); } }
         continue;
       }
       const a = this.actor(id); if (!a) continue; const y = a.y + a.hop + 1.6;
-      if (f & D.heal) { if (n >= me.mx * 0.01 || src === this.id) { fx.number(n, a.x, y + 0.3, a.z, 'heal'); if (this.once(`h${id}`, 300)) fx.heal(a.x, a.y, a.z, undefined, 6); } continue; }
+      if (f & D.heal) { if (n >= me.mx * 0.01 || src === this.id) { if (!this.foeOf(id)) fx.number(n, a.x, y + 0.3, a.z, 'heal', id); if (this.once(`h${id}`, 300)) fx.heal(a.x, a.y, a.z, undefined, 6); } continue; }
       if (id !== this.id) { if (f & (D.dodge | D.immune)) { if (src === this.id && this.once(`x${id}`, 400)) fx.word(f & D.dodge ? 'หลบ!' : 'อมตะ', a.x, y + 0.4, a.z, COL.white, 0.7); continue; } const wall = f & D.block ? 'กันไว้' : f & D.shield && n <= 0 ? 'ติดเกราะ' : ''; if (wall) { if (this.once(`w${id}`, 260)) { fx.shield(a.x, a.y, a.z, f & D.block ? a.glow : COL.blue); this.sound.play('guard', a.x, a.z, src === this.id ? 0.7 : 0.35); if (src === this.id) fx.word(wall, a.x, y + 0.35, a.z, COL.white, 0.75); } continue; } a.hurt(false); if (src === this.id) { fx.number(n, a.x, y, a.z, f & D.crit ? 'crit' : 'mine'); if (!(f & D.dot)) this.sound.play(`hit${IMPACT[cls] === 'arrow' ? 'arrow' : IMPACT[cls]}`, a.x, a.z, 0.4); } continue; }
       if (f & D.perfect && f & D.dodge) { me.perfect(); fx.word('หลบสมบูรณ์', a.x, y + 0.5, a.z, COL.gold, 1.1); continue; } if (f & D.dodge) { if (this.once('dg', 250)) fx.word('หลบ!', a.x, y + 0.4, a.z, COL.white, 0.85); continue; } if (f & D.immune) { if (this.once('im', 600)) fx.word('อมตะ', a.x, y + 0.4, a.z, COL.amber, 0.9); continue; }
       if (f & D.block) { fx.word('กันได้!', a.x, y + 0.4, a.z, COL.gold, 1); fx.shield(a.x, a.y, a.z, a.glow); this.sound.play('guard', a.x, a.z); if (n <= 0) continue; }
       if (f & D.shield && n <= 0) { fx.shield(a.x, a.y, a.z, COL.blue); continue; }
-      const p = n / me.mx; fx.number(n, a.x, y, a.z, 'hurt'); if (f & D.dot) { this.hurt = Math.max(this.hurt, 0.25); continue; } a.hurt(p > 0.16); if (p > 0.16) me.stop(); this.hurt = Math.max(this.hurt, 0.35 + p * 2.4); fx.bump(0.2 + p * 1.6); this.sound.play('hurt', undefined, undefined, 0.6 + Math.min(0.6, p * 2)); if (this.carving) this.stopCarve(); if (p > 0.1) fx.hitStop(0.05); if (S) fx.spark(a.x, y - 0.4, a.z, 8, COL.hurt, 6, { yaw: yawTo(a.x - S.x, a.z - S.z) });
+      const p = Math.min(1, n / me.mx); fx.number(n, a.x, y, a.z, 'hurt'); if (f & D.dot) { this.hurt = Math.max(this.hurt, 0.25); continue; } a.hurt(p > 0.16); if (p > 0.16) me.stop(); this.hurt = Math.max(this.hurt, 0.35 + p * 2.4); fx.bump(0.2 + p * 1.6); this.sound.play('hurt', undefined, undefined, 0.6 + Math.min(0.6, p * 2)); if (this.carving) this.stopCarve(); if (p > 0.1) fx.hitStop(0.05); if (S) fx.spark(a.x, y - 0.4, a.z, 8, COL.hurt, 6, { yaw: yawTo(a.x - S.x, a.z - S.z) });
     }
   }
   private msg(m: Down) {
@@ -323,13 +327,13 @@ export class Game implements Host {
       case 'corpse': { const k = MOB_IDS[m.k]!, tier = m.tier as 0 | 1 | 2; this.units.keep(m.of, m.s); this.corpses.set(m.id, { id: m.id, of: m.of, k, x: m.x, z: m.z, lv: m.lv, tier, end: now + m.s * 1000, left: carveTries(tier), wait: 0, d: fx.mark(DK.glyph, m.x, m.z, 0.9 + tier * 0.5, me.av.glow) }); return; }
       case 'carve': this.carved(m); return;
       case 'level': { const a = this.actor(m.id); if (a) fx.levelUp(a.x, a.z, a.glow); if (m.id === this.id) { this.sound.play('level'); this.blink(0xffd98a, 0.4); this.ui.big({ title: `เลเวล ${m.lv}`, sub: 'เงาของคุณยาวขึ้น', note: '+5 แต้มสเตตัส  ·  +1 แต้มสกิล', color: '#ffb03a', sec: 2.8 }); } else this.ui.toast(`${this.name(m.id)} ขึ้นเป็นเลเวล ${m.lv}`, 'good'); return; }
-      case 'fall': { const a = this.actor(m.id); a?.fall(); const x = this.mates.get(m.id); if (x) x.down = true; if (m.id === this.id) { me.stop(); me.lock = null; this.stopCarve(); this.free = m.free; this.fell = performance.now(); this.sound.play('fall'); this.ui.fall(true, m.free); } return; }
-      case 'wake': { const a = this.actor(m.id); if (a?.down) { a.wake(); fx.rise(a.x, a.z, 1.8, a.glow); this.sound.play('wake', a.x, a.z); } const x = this.mates.get(m.id); if (x) x.down = false; if (m.id === this.id) { me.hp = m.hp; this.fell = 0; this.ui.fall(false); this.ui.wipe(false); } return; }
+      case 'fall': { const a = this.actor(m.id); a?.fall(); const x = this.mates.get(m.id); if (x) { x.down = true; x.lift = !this.hostile || (m.free && this.zone?.duel?.mode === 'team'); } if (m.id === this.id) { if (this.hostile && !(m.free && this.zone?.duel?.mode === 'team')) { this.out = performance.now() + 2200; this.eye = 0; } me.stop(); me.lock = null; this.stopCarve(); this.free = m.free; this.fell = performance.now(); this.sound.play('fall'); this.ui.fall(true, m.free); } return; }
+      case 'wake': { const a = this.actor(m.id); if (a?.down) { a.wake(); fx.rise(a.x, a.z, 1.8, a.glow); this.sound.play('wake', a.x, a.z); } const x = this.mates.get(m.id); if (x) x.down = false; if (m.id === this.id) { me.hp = m.hp; this.fell = this.out = 0; this.ui.fall(false); this.ui.wipe(false); } return; }
       case 'wipe': this.ui.fall(false); this.ui.wipe(true); this.sound.play('lose'); return;
       case 'chest': { this.opened.add(m.i); const G = this.stage; if (G instanceof GateStage) { G.lid(m.i); const c = G.dun.chests[m.i]!; this.sound.play('chest', c.x, c.z); fx.loot(c.x, c.z, 3); fx.flare(c.x, 1, c.z, 7, COL.gold, 1.6, 0.6); } this.scanAt = 0; return; }
       case 'clear': { this.cleared = m; this.setSeal(null); this.sound.play('win'); fx.frame(0.6); if (this.stage instanceof GateStage) this.stage.showExit(); setTimeout(() => this.ui.clear(m), 1400); return; }
       case 'count': this.frozen = m.n > 0; this.ui.count(m.n); this.sound.play(m.n ? 'count' : 'go'); if (m.n === 3 || m.n === 4) { this.ui.wipe(false); me.av.down = false; } return;
-      case 'duelEnd': if (m.win) { const s = Math.abs(m.win); this.score.set(s, (this.score.get(s) ?? 0) + 1); } this.frozen = true; this.ui.duelEnd(m); this.sound.play(this.zone?.watch || m.names.includes(this.hero!.name) ? 'win' : 'lose'); return;
+      case 'duelEnd': if (m.win) { const s = Math.abs(m.win); this.score.set(s, (this.score.get(s) ?? 0) + 1); } this.frozen = true; if (performance.now() < this.out) this.out = 0; this.ui.duelEnd(m); this.sound.play(this.zone?.watch || m.names.includes(this.hero!.name) ? 'win' : 'lose'); return;
       case 'tp': this.moved(m); return;
       case 'order': { const a = this.actor(m.id); if (m.p) { fx.mark(DK.aim, m.p[0], m.p[1], 1.6, this.glow(m.id), 1.4); } if (m.id !== this.id) a?.gesture('command', 0.7); return; }
       case 'emote': { const a = this.actor(m.id); if (!a) return; if (m.e.startsWith('drink:')) { a.gesture('drink', 0.7); fx.heal(a.x, a.y, a.z, m.e.endsWith('mp') ? COL.blue : m.e.endsWith('hp') ? COL.red : COL.gold, 12); this.sound.play('potion', a.x, a.z); } else a.gesture(m.e); return; }

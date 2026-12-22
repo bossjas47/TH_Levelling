@@ -195,7 +195,7 @@ export class Fx {
 
   // ---------------------------------------------------------------- ตัวเลข
   number(v: number, x: number, y: number, z: number, who: 'mine' | 'crit' | 'hurt' | 'heal' | 'other' | 'shade' | 'dot', target = 0) {
-    const s = { mine: 1, crit: 1.45, hurt: 1.12, heal: 0.95, other: 0.72, shade: 0.7, dot: 0.78 }[who]; this.nums.value(v, x, y, z, COL[who], s, { pop: who === 'crit' ? 0.7 : 0, plus: who === 'heal', bang: who === 'crit', key: target && (who === 'shade' || who === 'other' || who === 'dot') ? target * 4 + (who === 'shade' ? 1 : who === 'dot' ? 2 : 3) : 0 });
+    const s = { mine: 1, crit: 1.45, hurt: 1.12, heal: 0.95, other: 0.72, shade: 0.7, dot: 0.78 }[who]; this.nums.value(v, x, y, z, COL[who], s, { pop: who === 'crit' ? 0.7 : 0, plus: who === 'heal', bang: who === 'crit', key: target && who !== 'mine' && who !== 'crit' && who !== 'hurt' ? target * 4 + (who === 'shade' ? 1 : who === 'dot' ? 2 : who === 'heal' ? 0 : 3) : 0 });
   }
   word(w: Word, x: number, y: number, z: number, c: THREE.Color, s = 1) { this.nums.word(w, x, y, z, c, s); }
 }

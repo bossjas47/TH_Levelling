@@ -50,7 +50,7 @@ export class Hud {
   private useK = h('kbd', 'F'); private useI = ''; private useT = h('span'); private useS = h('small'); private useEl = h('div.use', { onclick: () => this.tapUse() }, this.useK, h('span', this.useT, this.useS));
   private tags = h('div.tags'); private tagM = new Map<string, Tag>(); private ret = h('div.ret'); private guide = h('div.guide.sh', icon('back')); private guideT = h('span');
   private menuB = new Map<string, HTMLElement>(); private trackKey = ''; private bufKey = ''; private bubs = new Map<number, { m: string; t: number }>();
-  private seatN = h('b'); private seatC = h('small.mut'); private seatEl = h('div.seatbar.sh', h('button', { onclick: () => this.g.seatGo(-1) }, icon('back')), h('div', h('small.amb', 'กำลังดู'), this.seatN, this.seatC), h('button.fw', { onclick: () => this.g.seatGo(1) }, icon('back')), h('p.pc.mut', 'คลิกซ้ายหรือขวาเพื่อเปลี่ยนคน'));
+  private seatT = h('small.amb'); private seatN = h('b'); private seatC = h('small.mut'); private seatEl = h('div.seatbar.sh', h('button', { onclick: () => this.g.seatGo(-1) }, icon('back')), h('div', this.seatT, this.seatN, this.seatC), h('button.fw', { onclick: () => this.g.seatGo(1) }, icon('back')), h('p.pc.mut', 'คลิกซ้ายหรือขวาเพื่อเปลี่ยนคน'));
   readonly fallEl = h('div.fall.sh'); readonly cntEl = h('div.cnt'); readonly sideEl = h('div.result'); private fallT = h('p.mut'); private fallOn = false; private cntT = 0;
 
   constructor(private g: Game, private act: { open(w: string): void; say(): void }) {
@@ -82,7 +82,7 @@ export class Hud {
   frame(real: number) {
     const g = this.g, me = g.me, H = g.hero; if (!me || !H) return; const T = performance.now(), hub = g.hub;
     // ที่นั่งคนดู
-    cls(this.root, 'seat', g.watching); if (g.watching) { const p = g.eye ? g.peer(g.eye) : null; text(this.seatN, p ? p.name : 'ทั้งลาน'); text(this.seatC, p ? CLASSES[p.cls].name : ''); css(this.seatN, 'color', p ? AURAS[p.look.aura]!.soft : ''); }
+    cls(this.root, 'seat', g.seated); if (g.seated) { const p = g.eye ? g.peer(g.eye) : null; text(this.seatT, g.watching ? 'กำลังดู' : 'ล้มแล้ว กำลังดู'); text(this.seatN, p ? p.name : 'ทั้งลาน'); text(this.seatC, p ? CLASSES[p.cls].name : ''); css(this.seatN, 'color', p ? AURAS[p.look.aura]!.soft : ''); }
     // เลือดและมานา
     const f = me.hp / me.mx; this.lag = f > this.lag ? f : Math.max(f, this.lag - real * (0.12 + (this.lag - f) * 1.4)); css(this.hp, 'transform', `scaleX(${f.toFixed(3)})`); css(this.lg, 'transform', `scaleX(${this.lag.toFixed(3)})`); css(this.sd, 'transform', `scaleX(${Math.min(1, me.sh / me.mx).toFixed(3)})`);
     css(this.mp, 'transform', `scaleX(${(me.mp / me.mm).toFixed(3)})`); text(this.hpT, `${num(me.hp)} / ${num(me.mx)}${me.sh > 0 ? `  +${num(me.sh)}` : ''}`);
@@ -99,7 +99,7 @@ export class Hud {
     const A = g.act, vis = !!A && !g.ui.modal && !g.busyLoad; css(this.useEl, 'display', vis ? '' : 'none'); if (A && vis) { text(this.useT, A.text); text(this.useS, A.sub ?? ''); const ic = A.icon ?? 'door'; if (g.input.touch && this.useI !== ic) { this.useI = ic; fill(this.useK, icon(ic)); } css(this.useK, '--h', A.hold ? (g.hold / A.hold).toFixed(2) : '0'); }
     this.boss(real); this.marks(T); if (this.fallOn) this.fallTick(T); if (this.wiped && T - this.wipeAt > 900 && g.input.take('use', 400)) g.net.send({ t: 'retry' }); if (this.cntT && T > this.cntT) { this.cntT = 0; this.cntEl.style.display = 'none'; }
     if ((this.slow -= real) <= 0) { this.slow = 0.2; this.often(H); }
-    if ((this.mapT -= real) <= 0) { this.mapT = 0.09; this.fog.update(g); const c = this.canvas.getContext('2d')!; const o = g.watching ? g.seat : me; drawMap(c, 340, 340, g, this.fog, { x: o.x, z: o.z, k: hub ? 2.1 : 2.7, rot: Math.PI + g.cam.yaw }); text(this.mapN, hub ? this.area(me.x, me.z) : g.zone?.g ? `เกต ${g.zone.g} · ${GATES[g.zone.g].name}` : 'ลานประลอง'); text(this.ping, `${Math.round(g.net.rtt)} ms`); }
+    if ((this.mapT -= real) <= 0) { this.mapT = 0.09; this.fog.update(g); const c = this.canvas.getContext('2d')!; const o = g.seated ? g.seat : me; drawMap(c, 340, 340, g, this.fog, { x: o.x, z: o.z, k: hub ? 2.1 : 2.7, rot: Math.PI + g.cam.yaw }); text(this.mapN, hub ? this.area(me.x, me.z) : g.zone?.g ? `เกต ${g.zone.g} · ${GATES[g.zone.g].name}` : 'ลานประลอง'); text(this.ping, `${Math.round(g.net.rtt)} ms`); }
   }
   /** ชื่อย่านตามตำแหน่ง */
   private area(x: number, z: number) { let b = '', d = 60; for (const s of SPOTS) if (s.act !== 'dummy') { const q = Math.hypot(s.x - x, s.z - z); if (q < d) { d = q; b = s.gate ? GATES[s.gate as GateId].place : s.name; } } return b || 'พระนคร'; }
@@ -108,8 +108,8 @@ export class Hud {
     const g = this.g, z = g.zone;
     // เพื่อนในฉากเดียวกัน
     const l = g.peers.filter((p) => p.online && p.id !== g.id && (p.zone === z?.id)), ids = new Set(l.map((p) => p.id)); for (const [id, m] of this.mates) if (!ids.has(id)) { m.el.remove(); this.mates.delete(id); }
-    for (const p of l) { let m = this.mates.get(p.id); const duel = z?.k === 'duel', key = `${p.cls}${p.look.aura}${p.level}${p.name}${duel}`; if (!m || m.key !== key) { m?.el.remove(); const bar = h('i'), sub = h('small.mut'); m = { key, bar, sub, el: h('div.mate.sh', { style: { '--a': AURAS[p.look.aura]!.hex }, onclick: () => { if (g.watching) g.seatTo(g.eye === p.id ? 0 : p.id); } }, h('div.em', icon(CLASSES[p.cls].skills.ult.icon)), h('div', h('div.row.sm', h('b.cut', { style: { 'font-weight': '500' } }, p.name), h('small.gold', duel ? CLASSES[p.cls].name : `Lv ${p.level}`)), h('div.bar', bar), sub)) }; this.mates.set(p.id, m); this.party.append(m.el); }
-      const q = g.mates.get(p.id); css(m.bar, 'transform', `scaleX(${(q?.down ? 0 : q?.hp ?? 1).toFixed(2)})`); cls(m.el, 'dn', !!q?.down); cls(m.el, 'eye', g.watching && g.eye === p.id); css(m.sub, 'color', duel && z.duel?.mode === 'team' && q?.tm ? SIDEC[q.tm]! : ''); text(m.sub, duel ? (!q || !q.tm ? 'นั่งดู' : q.down ? 'ล้มแล้ว' : z.duel?.mode === 'team' ? SIDES[q.tm] ?? '' : g.watching ? '' : 'คู่แข่ง') : q?.down ? 'ล้มอยู่ เข้าไปดึงขวัญ' : q && g.me && !g.hub ? `${Math.round(Math.hypot(q.x - g.me.x, q.z - g.me.z))} ม.` : ''); }
+    for (const p of l) { let m = this.mates.get(p.id); const duel = z?.k === 'duel', key = `${p.cls}${p.look.aura}${p.level}${p.name}${duel}`; if (!m || m.key !== key) { m?.el.remove(); const bar = h('i'), sub = h('small.mut'); m = { key, bar, sub, el: h('div.mate.sh', { style: { '--a': AURAS[p.look.aura]!.hex }, onclick: () => { if (g.seated) g.seatTo(g.eye === p.id ? 0 : p.id); } }, h('div.em', icon(CLASSES[p.cls].skills.ult.icon)), h('div', h('div.row.sm', h('b.cut', { style: { 'font-weight': '500' } }, p.name), h('small.gold', duel ? CLASSES[p.cls].name : `Lv ${p.level}`)), h('div.bar', bar), sub)) }; this.mates.set(p.id, m); this.party.append(m.el); }
+      const q = g.mates.get(p.id); css(m.bar, 'transform', `scaleX(${(q?.down ? 0 : q?.hp ?? 1).toFixed(2)})`); cls(m.el, 'dn', !!q?.down); cls(m.el, 'eye', g.seated && g.eye === p.id); const tm = duel ? z.duel!.sides.find(([i]) => i === p.id)?.[1] ?? 0 : 0, team = z?.duel?.mode === 'team'; css(m.sub, 'color', team && tm ? SIDEC[tm]! : ''); text(m.sub, duel ? (!tm ? 'นั่งดู' : q?.down ? 'ล้มแล้ว' : team ? SIDES[tm] ?? '' : g.watching ? '' : 'คู่แข่ง') : q?.down ? 'ล้มอยู่ เข้าไปดึงขวัญ' : q && g.me && !g.hub ? `${Math.round(Math.hypot(q.x - g.me.x, q.z - g.me.z))} ม.` : ''); }
     // เงาในสนาม
     const n = g.ghosts().length; this.keys.get('swap')!.badge(n ? String(n) : ''); const o = ORDERS.find((q) => q.id === g.order); this.keys.get('order')!.icon(o?.icon ?? 'seal');
     // ภารกิจ
@@ -142,7 +142,7 @@ export class Hud {
     else for (const u of g.units.map.values()) if (u.alive && u.def.tier === 1 && u.tm !== me.team) put(`u${u.id}`, u.x, u.y + u.h + 0.75, u.z, u.name, `เลเวล ${u.lv}${u.af.length ? ` · ${u.af.map((a) => AFFIXES[a].name).join(' · ')}` : ''}`, '#ffd9a0', '', 24);
     for (const [k, t] of U) if (!t.on) { t.el.remove(); U.delete(k); }
     // เป้าที่เล็ง
-    const L = (g.hub || g.watching) && !me.combat ? null : me.target, q = L && this.proj(L.x, L.y + foeH(L) * 0.55, L.z); css(this.ret, 'display', q ? '' : 'none'); if (q) { css(this.ret, 'transform', `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`); cls(this.ret, 'lk', !!me.lock); }
+    const L = g.seated || (g.hub && !me.combat) ? null : me.target, q = L && this.proj(L.x, L.y + foeH(L) * 0.55, L.z); css(this.ret, 'display', q ? '' : 'none'); if (q) { css(this.ret, 'transform', `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`); cls(this.ret, 'lk', !!me.lock); }
     this.way();
   }
   /** ลูกศรนำทางไปจุดหมายของภารกิจ */
@@ -172,10 +172,10 @@ export class Hud {
   // ---------------------------------------------------------------- แผงสถานการณ์
   fall(on: boolean, free = false) {
     this.fallOn = on; this.fallEl.style.display = on ? '' : 'none'; if (!on) return; const g = this.g, w = g.hero!.goods.wake, rise = (wake: boolean) => () => g.net.send({ t: 'rise', wake });
-    fill(this.fallEl, h('h2', 'ล้มแล้ว'), this.fallT, h('div.row', free && h('button.btn.hot', { onclick: rise(false) }, icon('sun'), 'ลุกขึ้นเอง', h('span.pc', ' (F)')), w > 0 && h('button.btn', { onclick: rise(true) }, icon('thread'), `ใช้${GOODS.wake.name} ×${w}`, h('span.pc', ` (${free ? 'G' : 'F'})`))));
+    fill(this.fallEl, h('h2', 'ล้มแล้ว'), this.fallT, g.zone?.k !== 'duel' && h('div.row', free && h('button.btn.hot', { onclick: rise(false) }, icon('sun'), 'ลุกขึ้นเอง', h('span.pc', ' (F)')), w > 0 && h('button.btn', { onclick: rise(true) }, icon('thread'), `ใช้${GOODS.wake.name} ×${w}`, h('span.pc', ` (${free ? 'G' : 'F'})`))));
   }
   private fallTick(T: number) {
-    const g = this.g, i = g.input, w = g.hero!.goods.wake > 0, ok = T - g.fell > 950; text(this.fallT, g.free ? 'เกตนี้ลุกเองได้หนึ่งครั้ง' : w ? 'ใช้ของเรียกขวัญ หรือรอเพื่อนมาดึง' : g.mates.size ? 'รอเพื่อนมาดึงขวัญขึ้นมา' : 'ไม่มีใครดึงขึ้นมาแล้ว…');
+    const g = this.g, i = g.input, w = g.hero!.goods.wake > 0, ok = T - g.fell > 950, duel = g.zone?.duel; css(this.fallEl, 'display', g.seated ? 'none' : ''); if (duel) { text(this.fallT, duel.mode === 'team' && g.free ? 'เพื่อนร่วมฝั่งดึงขวัญขึ้นมาได้ยกละครั้ง' : 'ตกรอบแล้ว ดูคนที่เหลือสู้ต่อ'); return; } text(this.fallT, g.free ? 'เกตนี้ลุกเองได้หนึ่งครั้ง' : w ? 'ใช้ของเรียกขวัญ หรือรอเพื่อนมาดึง' : g.mates.size ? 'รอเพื่อนมาดึงขวัญขึ้นมา' : 'ไม่มีใครดึงขึ้นมาแล้ว…');
     if (!ok) return; if (i.take('use', 400)) { if (g.free) g.net.send({ t: 'rise' }); else if (w) g.net.send({ t: 'rise', wake: true }); } else if (g.free && w && i.take('domain', 400)) g.net.send({ t: 'rise', wake: true });
   }
   private wipeAt = 0;

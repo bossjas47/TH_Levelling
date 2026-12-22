@@ -83,7 +83,7 @@ export class DuelZone extends Battle {
     if (this.phase === 'wait') { if (fighters.length && (fighters.every((p) => p.ready) || now > this.at)) this.round(); }
     else if (this.phase === 'count') {
       const s = Math.ceil((this.at - now) / 1000);
-      if (s !== this.last && s >= 0) { this.last = s; this.bcast({ t: 'count', n: s }); }
+      if (s !== this.last && s >= 0 && s <= 3) { this.last = s; this.bcast({ t: 'count', n: s }); }
       if (now >= this.at) { this.phase = 'fight'; this.began = now; }
     } else if (this.phase === 'fight') {
       const sec = (now - this.began) / 1000, k = 1 + Math.max(0, sec - HEAT) / 25;
@@ -126,5 +126,5 @@ export class DuelZone extends Battle {
     }
     this.game.endDuel(this.lobby.id);
   }
-  override leave(p: Player) { super.leave(p); p.refresh(true); }
+  override leave(p: Player) { super.leave(p); p.refresh(true); this.game.dropDuel(this.lobby.id, p.id); }
 }

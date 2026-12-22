@@ -283,6 +283,14 @@ export class Game {
     this.newDuels = true;
   }
   endDuel(id: number) { const l = this.lobbies.get(id); if (l) { l.on = false; l.z = ''; l.sides = l.sides.filter(([i]) => this.players.get(i)?.conn); if (!l.sides.length) this.lobbies.delete(id); this.newDuels = true; } }
+  /** ออกกลางคันระหว่างประลอง: ถอดชื่อออก จะได้ตั้งหรือเข้าลานอื่นต่อได้ทันที */
+  dropDuel(id: number, who: number) {
+    const l = this.lobbies.get(id);
+    if (!l?.on) return;
+    l.sides = l.sides.filter(([i]) => i !== who);
+    if (!l.sides.length) this.lobbies.delete(id); else if (l.host === who) l.host = l.sides[0]![0];
+    this.newDuels = true;
+  }
   private duel(p: Player, m: Extract<Up, { t: 'duel' }>) {
     const mine = this.lobbyOf(p.id);
     this.newDuels = true;

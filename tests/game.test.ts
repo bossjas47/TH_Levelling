@@ -233,6 +233,51 @@ describe('เกต', () => {
   }, 120000);
 });
 
+describe('ลานประลอง', () => {
+  const NAMES = ['สมชาย', 'สมหญิง', 'สมศักดิ์'];
+  /** สามคนในเมือง คนแรกตั้งลาน ที่เหลือเข้าร่วม */
+  const ring = async (mode: 'team' | 'ffa', sides: number[]) => {
+    const w = new World(), l: Raw[] = [];
+    for (const [i, n] of NAMES.entries()) l.push(await w.hero(n, CLASS_IDS[i], `1.1.1.${i}`));
+    l[0]!.up({ t: 'duel', k: 'make', mode, army: false });
+    const id = l[0]!.get('duels')!.l[0]!.id;
+    for (const q of l.slice(1)) q.up({ t: 'duel', k: 'join', id });
+    l.forEach((q, i) => q.up({ t: 'duel', k: 'side', side: sides[i]! }));
+    return { w, l, id };
+  };
+  const begin = (w: World, l: Raw[]) => { l[0]!.up({ t: 'duel', k: 'start' }); for (const q of l) q.up({ t: 'ready' }); w.step(90); };
+  const fell = (q: Raw, by: Raw) => { const z = q.p.zone as unknown as { hurtPlayer(p: Player, v: number, s: object, H: number): void; now: number }; q.p.inv.length = 0; z.hurtPlayer(q.p, 1e9, { id: by.p.id, lv: 60, x: by.p.x, z: by.p.z }, z.now); w1(q); };
+  const w1 = (q: Raw) => q.w.step(1);
+
+  it('ต้องมีสองฝ่าย และคนตั้งลานเท่านั้นที่กดเริ่มได้', async () => {
+    const { w, l: [a, b, c] } = await ring('team', [1, 1, 1]);
+    a!.up({ t: 'duel', k: 'start' }); expect(a!.p.zone!.kind).toBe('hub'); expect(a!.says('2 ฝ่าย')).toBe(true);
+    c!.up({ t: 'duel', k: 'side', side: 2 }); b!.up({ t: 'duel', k: 'start' }); expect(b!.p.zone!.kind).toBe('hub');
+    begin(w, [a!, b!, c!]); for (const q of [a!, b!, c!]) expect(q.p.zone!.kind).toBe('duel');
+    expect([a!.p.team, b!.p.team, c!.p.team]).toEqual([1, 1, 2]); expect(w.errs).toEqual([]);
+  });
+  it('ล้มแล้วลุกเองไม่ได้ เพื่อนร่วมฝั่งดึงขวัญได้ยกละครั้ง ชนะสองยกจบ', async () => {
+    const { w, l: [a, b, c] } = await ring('team', [1, 1, 2]);
+    begin(w, [a!, b!, c!]); b!.h.goods.wake = 3;
+    fell(b!, c!); expect(b!.p.down).toBe(true); w.step(30);
+    b!.up({ t: 'rise' }); b!.up({ t: 'rise', wake: true }); expect(b!.p.down).toBe(true); expect(b!.h.goods.wake).toBe(3);
+    c!.p.place(b!.p.x + 1, b!.p.z, 0); c!.up({ t: 'lift', id: b!.p.id }); expect(b!.p.down).toBe(true);
+    a!.p.place(b!.p.x + 1, b!.p.z, 0); a!.up({ t: 'lift', id: b!.p.id }); expect(b!.p.down).toBe(false); expect(b!.p.hp / b!.p.d.hp).toBeCloseTo(0.22, 1);
+    fell(b!, c!); a!.p.place(b!.p.x + 1, b!.p.z, 0); a!.up({ t: 'lift', id: b!.p.id }); expect(b!.p.down).toBe(true);
+    fell(a!, c!); w.step(2); expect(c!.get('duelEnd')).toMatchObject({ win: -2 });
+    c!.out = []; w.step(140); expect([a!.p.down, b!.p.down]).toEqual([false, false]); expect(c!.out.filter((m) => m.t === 'count').map((m) => (m as Msg<'count'>).n)).toEqual([3, 2, 1, 0]);
+    fell(a!, c!); fell(b!, c!); w.step(2); expect(c!.get('duelEnd')).toMatchObject({ win: 2, names: [NAMES[2]] });
+    w.step(150); expect(a!.p.zone!.kind).toBe('hub'); expect([a!.h.tally.duelWin, c!.h.tally.duelWin, a!.h.tally.duel]).toEqual([0, 1, 1]); expect(w.errs).toEqual([]);
+  });
+  it('ออกกลางคันแล้วตั้งลานใหม่ได้ทันที คนที่เหลือสู้กันต่อ', async () => {
+    const { w, l: [a, b, c], id } = await ring('ffa', [1, 1, 1]);
+    begin(w, [a!, b!, c!]); a!.up({ t: 'leave' }); a!.up({ t: 'ready' }); expect(a!.p.zone!.kind).toBe('hub'); expect(b!.p.zone!.kind).toBe('duel');
+    a!.up({ t: 'duel', k: 'make', mode: 'team', army: true }); w.step(4); const l = a!.get('duels')!.l;
+    expect(l.find((q) => q.id !== id)).toMatchObject({ host: a!.p.id, on: false }); expect(l.find((q) => q.id === id)!.sides.map((q) => q[0])).toEqual([b!.p.id, c!.p.id]);
+    fell(b!, c!); w.step(2); expect(c!.get('duelEnd')).toMatchObject({ win: c!.p.id }); expect(w.errs).toEqual([]);
+  });
+});
+
 describe('ข้อความแปลกปลอม', () => {
   it('ขยะจากเครื่องผู้เล่นไม่ทำให้เซิร์ฟเวอร์พัง', async () => {
     const w = new World(), a = await w.hero(), R = new Rng(7), kinds = ['cast', 'hit', 'dodge', 'use', 'order', 'carve', 'lift', 'rise', 'swap', 'domain', 'open', 'join', 'leave', 'retry', 'chest', 'rest', 'chat', 'emote', 'equip', 'unequip', 'sell', 'lock', 'enhance', 'buy', 'trade', 'forge', 'box', 'alloc', 'respec', 'skill', 'path', 'title', 'look', 'class', 'team', 'fuse', 'promote', 'train', 'release', 'rename', 'quest', 'daily', 'travel', 'repin', 'duel', 'ready'];
