@@ -23,6 +23,7 @@ const BUFF: Record<string, [string, string, string?]> = {
   veil: ['กลืนเงา', 'veil'], stance: ['ตั้งท่า', 'stance'], guard: ['ตั้งการ์ด', 'shield'], fort: ['ป้อม', 'wall'], rage: ['เดือด', 'rage'], shield: ['เกราะเงา', 'shield'], regen: ['ฟื้นตัว', 'heart'], haste: ['เร่ง', 'breath'], domain: ['ม่านหนังใหญ่', 'domain'], edge: ['สวนคม', 'blade'], focus: ['จดจ่อ', 'eye'], barrier: ['ม่านกัน', 'shield'],
   bleed: ['เลือดไหล', 'blade', 'b'], burn: ['ไหม้', 'fire', 'b'], slow: ['ช้า', 'chain', 'b'], root: ['ตรึง', 'chain', 'b'], stun: ['มึน', 'star', 'b'], mark: ['ถูกหมาย', 'target', 'b'],
 };
+const SIDES: Record<number, string> = { 1: 'ฝั่งตะวันออก', 2: 'ฝั่งตะวันตก', 3: 'ฝั่งเหนือ' }, SIDEC: Record<number, string> = { 1: '#ffc46b', 2: '#8fcbff', 3: '#d3a8ff' };
 /** ปุ่มสกิลหนึ่งปุ่ม */
 export class Key {
   readonly el: HTMLElement; private b = h('b'); private em = h('em'); private pic = ''; private noT = 0;
@@ -46,9 +47,10 @@ export class Hud {
   private pips = h('div.pips'); private party = h('div.party'); private mates = new Map<number, { el: HTMLElement; bar: HTMLElement; sub: HTMLElement; key: string }>();
   private canvas = h('canvas', { width: 340, height: 340 }); private mapN = h('div.nm'); private ping = h('div.net'); private track = h('div.track.sh');
   private bossEl = h('div.boss.sh'); private bossN = h('span'); private bossS = h('small'); private bossH = h('i.hp'); private bossL = h('i.lag'); private sealEl = h('div.seal'); private sealT = h('span'); private sealI = h('span.row');
-  private useK = h('kbd', 'F'); private useT = h('span'); private useS = h('small'); private useEl = h('div.use', { onclick: () => this.tapUse() }, this.useK, h('span', this.useT, this.useS));
+  private useK = h('kbd', 'F'); private useI = ''; private useT = h('span'); private useS = h('small'); private useEl = h('div.use', { onclick: () => this.tapUse() }, this.useK, h('span', this.useT, this.useS));
   private tags = h('div.tags'); private tagM = new Map<string, Tag>(); private ret = h('div.ret'); private guide = h('div.guide.sh', icon('back')); private guideT = h('span');
   private menuB = new Map<string, HTMLElement>(); private trackKey = ''; private bufKey = ''; private bubs = new Map<number, { m: string; t: number }>();
+  private seatN = h('b'); private seatC = h('small.mut'); private seatEl = h('div.seatbar.sh', h('button', { onclick: () => this.g.seatGo(-1) }, icon('back')), h('div', h('small.amb', 'กำลังดู'), this.seatN, this.seatC), h('button.fw', { onclick: () => this.g.seatGo(1) }, icon('back')), h('p.pc.mut', 'คลิกซ้ายหรือขวาเพื่อเปลี่ยนคน'));
   readonly fallEl = h('div.fall.sh'); readonly cntEl = h('div.cnt'); readonly sideEl = h('div.result'); private fallT = h('p.mut'); private fallOn = false; private cntT = 0;
 
   constructor(private g: Game, private act: { open(w: string): void; say(): void }) {
@@ -59,7 +61,7 @@ export class Hud {
     const mini = h('div.mini', { onclick: () => act.open('map') }, this.canvas, this.mapN, this.ping), menu = h('div.menu', ([['status', 'C', 'สถานะ'], ['skill', 'K', 'สกิล'], ['bag', 'B', 'ของ'], ['army', 'N', 'คณะเงา'], ['quest', 'J', 'ภารกิจ'], ['friends', 'O', 'เพื่อน'], ['gear', 'Esc', 'ตั้งค่า']] as const).map(([w, k, t]) => { const b = h('button', { title: `${t} (${k})`, onclick: () => act.open(w) }, icon(w), h('kbd', k)); this.menuB.set(w, b); return b; }));
     const bar2 = h('div.bbar', this.bossL, this.bossH, h('u', { style: { left: '70%' } }), h('u', { style: { left: '35%' } }));
     this.bossEl.append(h('h3', this.bossN, this.bossS), bar2, this.sealEl); this.sealEl.append(icon('seal'), this.sealT, this.sealI); this.guide.append(this.guideT);
-    this.root.append(this.tags, this.ret, this.guide, h('div.vit', this.buffs, h('div.nm.sh', this.lv, this.nm, this.cn, this.pt), h('div.hpb', this.lg, this.hp, this.sd, this.hpT), h('div.mpb', this.mp)), this.pips, bar, this.party, mini, menu, this.track, this.bossEl, this.useEl, this.fallEl, this.sideEl, this.cntEl, h('div.xpb', this.xp));
+    this.root.append(this.tags, this.ret, this.guide, h('div.vit', this.buffs, h('div.nm.sh', this.lv, this.nm, this.cn, this.pt), h('div.hpb', this.lg, this.hp, this.sd, this.hpT), h('div.mpb', this.mp)), this.pips, bar, this.seatEl, this.party, mini, menu, this.track, this.bossEl, this.useEl, this.fallEl, this.sideEl, this.cntEl, h('div.xpb', this.xp));
     for (const e of [this.useEl, this.ret, this.guide, this.bossEl, this.fallEl, this.cntEl, this.sideEl]) e.style.display = 'none';
   }
   tapUse() { const A = this.g.act; if (!A) return; if (A.hold) { this.g.input.tap('use', true); setTimeout(() => this.g.input.lift('use'), A.hold * 1000 + 150); } else this.g.input.tap('use', false); }
@@ -79,6 +81,8 @@ export class Hud {
 
   frame(real: number) {
     const g = this.g, me = g.me, H = g.hero; if (!me || !H) return; const T = performance.now(), hub = g.hub;
+    // ที่นั่งคนดู
+    cls(this.root, 'seat', g.watching); if (g.watching) { const p = g.eye ? g.peer(g.eye) : null; text(this.seatN, p ? p.name : 'ทั้งลาน'); text(this.seatC, p ? CLASSES[p.cls].name : ''); css(this.seatN, 'color', p ? AURAS[p.look.aura]!.soft : ''); }
     // เลือดและมานา
     const f = me.hp / me.mx; this.lag = f > this.lag ? f : Math.max(f, this.lag - real * (0.12 + (this.lag - f) * 1.4)); css(this.hp, 'transform', `scaleX(${f.toFixed(3)})`); css(this.lg, 'transform', `scaleX(${this.lag.toFixed(3)})`); css(this.sd, 'transform', `scaleX(${Math.min(1, me.sh / me.mx).toFixed(3)})`);
     css(this.mp, 'transform', `scaleX(${(me.mp / me.mm).toFixed(3)})`); text(this.hpT, `${num(me.hp)} / ${num(me.mx)}${me.sh > 0 ? `  +${num(me.sh)}` : ''}`);
@@ -92,10 +96,10 @@ export class Hud {
     let bk = ''; for (const b in BUFF) if (me.av.has(b)) bk += `${b},`; if (bk !== this.bufKey) { this.bufKey = bk; this.bufEl.clear(); fill(this.buffs, bk.split(',').filter(Boolean).map((b) => { const [t, ic, bad] = BUFF[b]!, e = h('span', { title: t, style: bad ? { color: 'var(--bad)', 'border-color': 'var(--bad)' } : {} }, icon(ic)); this.bufEl.set(b, e); return e; })); }
     for (const [b, e] of this.bufEl) { const l = me.av.left(b); css(e, 'opacity', l < 1.2 ? String(0.45 + 0.55 * Math.abs(Math.sin(T / 110))) : '1'); }
     // ปุ่มใช้
-    const A = g.act, vis = !!A && !g.ui.modal && !g.busyLoad; css(this.useEl, 'display', vis ? '' : 'none'); if (A && vis) { text(this.useT, A.text); text(this.useS, A.sub ?? ''); css(this.useK, '--h', A.hold ? (g.hold / A.hold).toFixed(2) : '0'); }
+    const A = g.act, vis = !!A && !g.ui.modal && !g.busyLoad; css(this.useEl, 'display', vis ? '' : 'none'); if (A && vis) { text(this.useT, A.text); text(this.useS, A.sub ?? ''); const ic = A.icon ?? 'door'; if (g.input.touch && this.useI !== ic) { this.useI = ic; fill(this.useK, icon(ic)); } css(this.useK, '--h', A.hold ? (g.hold / A.hold).toFixed(2) : '0'); }
     this.boss(real); this.marks(T); if (this.fallOn) this.fallTick(T); if (this.wiped && T - this.wipeAt > 900 && g.input.take('use', 400)) g.net.send({ t: 'retry' }); if (this.cntT && T > this.cntT) { this.cntT = 0; this.cntEl.style.display = 'none'; }
     if ((this.slow -= real) <= 0) { this.slow = 0.2; this.often(H); }
-    if ((this.mapT -= real) <= 0) { this.mapT = 0.09; this.fog.update(g); const c = this.canvas.getContext('2d')!; drawMap(c, 340, 340, g, this.fog, { x: me.x, z: me.z, k: hub ? 2.1 : 2.7, rot: Math.PI + g.cam.yaw }); text(this.mapN, hub ? this.area(me.x, me.z) : g.zone?.g ? `เกต ${g.zone.g} · ${GATES[g.zone.g].name}` : 'ลานประลอง'); text(this.ping, `${Math.round(g.net.rtt)} ms`); }
+    if ((this.mapT -= real) <= 0) { this.mapT = 0.09; this.fog.update(g); const c = this.canvas.getContext('2d')!; const o = g.watching ? g.seat : me; drawMap(c, 340, 340, g, this.fog, { x: o.x, z: o.z, k: hub ? 2.1 : 2.7, rot: Math.PI + g.cam.yaw }); text(this.mapN, hub ? this.area(me.x, me.z) : g.zone?.g ? `เกต ${g.zone.g} · ${GATES[g.zone.g].name}` : 'ลานประลอง'); text(this.ping, `${Math.round(g.net.rtt)} ms`); }
   }
   /** ชื่อย่านตามตำแหน่ง */
   private area(x: number, z: number) { let b = '', d = 60; for (const s of SPOTS) if (s.act !== 'dummy') { const q = Math.hypot(s.x - x, s.z - z); if (q < d) { d = q; b = s.gate ? GATES[s.gate as GateId].place : s.name; } } return b || 'พระนคร'; }
@@ -104,14 +108,14 @@ export class Hud {
     const g = this.g, z = g.zone;
     // เพื่อนในฉากเดียวกัน
     const l = g.peers.filter((p) => p.online && p.id !== g.id && (p.zone === z?.id)), ids = new Set(l.map((p) => p.id)); for (const [id, m] of this.mates) if (!ids.has(id)) { m.el.remove(); this.mates.delete(id); }
-    for (const p of l) { let m = this.mates.get(p.id); const key = `${p.cls}${p.look.aura}${p.level}${p.name}`; if (!m || m.key !== key) { m?.el.remove(); const bar = h('i'), sub = h('small.mut'); m = { key, bar, sub, el: h('div.mate.sh', { style: { '--a': AURAS[p.look.aura]!.hex } }, h('div.em', icon(CLASSES[p.cls].skills.ult.icon)), h('div', h('div.row.sm', h('b.cut', { style: { 'font-weight': '500' } }, p.name), h('small.gold', `Lv ${p.level}`)), h('div.bar', bar), sub)) }; this.mates.set(p.id, m); this.party.append(m.el); }
-      const q = g.mates.get(p.id); css(m.bar, 'transform', `scaleX(${(q?.down ? 0 : q?.hp ?? 1).toFixed(2)})`); cls(m.el, 'dn', !!q?.down); text(m.sub, q?.down ? 'ล้มอยู่ เข้าไปดึงขวัญ' : q && g.me && !g.hub ? `${Math.round(Math.hypot(q.x - g.me.x, q.z - g.me.z))} ม.` : ''); }
+    for (const p of l) { let m = this.mates.get(p.id); const duel = z?.k === 'duel', key = `${p.cls}${p.look.aura}${p.level}${p.name}${duel}`; if (!m || m.key !== key) { m?.el.remove(); const bar = h('i'), sub = h('small.mut'); m = { key, bar, sub, el: h('div.mate.sh', { style: { '--a': AURAS[p.look.aura]!.hex }, onclick: () => { if (g.watching) g.seatTo(g.eye === p.id ? 0 : p.id); } }, h('div.em', icon(CLASSES[p.cls].skills.ult.icon)), h('div', h('div.row.sm', h('b.cut', { style: { 'font-weight': '500' } }, p.name), h('small.gold', duel ? CLASSES[p.cls].name : `Lv ${p.level}`)), h('div.bar', bar), sub)) }; this.mates.set(p.id, m); this.party.append(m.el); }
+      const q = g.mates.get(p.id); css(m.bar, 'transform', `scaleX(${(q?.down ? 0 : q?.hp ?? 1).toFixed(2)})`); cls(m.el, 'dn', !!q?.down); cls(m.el, 'eye', g.watching && g.eye === p.id); css(m.sub, 'color', duel && z.duel?.mode === 'team' && q?.tm ? SIDEC[q.tm]! : ''); text(m.sub, duel ? (!q || !q.tm ? 'นั่งดู' : q.down ? 'ล้มแล้ว' : z.duel?.mode === 'team' ? SIDES[q.tm] ?? '' : g.watching ? '' : 'คู่แข่ง') : q?.down ? 'ล้มอยู่ เข้าไปดึงขวัญ' : q && g.me && !g.hub ? `${Math.round(Math.hypot(q.x - g.me.x, q.z - g.me.z))} ม.` : ''); }
     // เงาในสนาม
     const n = g.ghosts().length; this.keys.get('swap')!.badge(n ? String(n) : ''); const o = ORDERS.find((q) => q.id === g.order); this.keys.get('order')!.icon(o?.icon ?? 'seal');
     // ภารกิจ
     let k = '', kids: Parameters<typeof fill>[1] = ''; const S = g.stage;
     if (S instanceof GateStage && z) { const R = S.dun.rooms.filter((r) => r.kind !== 'start' && r.kind !== 'rest'), done = R.filter((r) => S.state[r.id] === 2).length, sec = (g.net.now() - g.startAt) / 1000, txt = S.exitOn || g.cleared ? 'เกตปิดแล้ว ฉลุเจ้าเกตแล้วเดินเข้าประตูกลับ' : S.state.includes(1) ? (g.boss ? 'ล้มเจ้าเกต' : 'กวาดห้องนี้ให้หมด') : 'หาทางไปห้องเจ้าเกต'; k = `g${done}${txt}`; if (k !== this.trackKey) kids = [h('h4', `เกต ${z.g} เลเวล ${z.lv}${z.frenzy ? ' · คลั่ง' : ''}`), h('p', txt), h('p.mut.sm', `ห้อง ${done}/${R.length}  ·  เงาออกรบได้ ${fieldCap(g.mates.size + 1, H.level, g.me!.d.slots)} ตน`), h('p.mut.sm.num.tm')]; const tm = this.track.querySelector('.tm'); if (tm) text(tm, g.cleared ? mmss(g.cleared.sec) : mmss(Math.max(0, sec))); }
-    else if (z?.k === 'duel') { k = 'duel'; if (k !== this.trackKey) kids = [h('h4', 'ลานประลอง'), h('p', z.duel?.mode === 'ffa' ? 'ตัวใครตัวมัน' : 'แบ่งทีม ชนะ 2 ใน 3 ยก'), h('p.mut.sm', z.duel?.army ? 'พาคณะเงาลงสนาม' : 'ไม่ใช้เงา')]; }
+    else if (z?.k === 'duel') { const W = [...new Set((z.duel?.sides ?? []).map(([, s]) => s).filter((s) => s > 0))].sort(), sc = z.duel?.mode === 'team' ? W.map((s) => g.score.get(s) ?? 0) : []; k = `duel${sc}`; if (k !== this.trackKey) kids = [h('h4', 'ลานประลอง'), sc.length > 1 && h('p.scr', W.map((s, i) => h('span', { class: g.me?.team === s ? 'gold' : '' }, h('small', { style: { color: SIDEC[s]! } }, SIDES[s]!), h('b', String(sc[i]))))), h('p', z.duel?.mode === 'ffa' ? 'ตัวใครตัวมัน' : 'แบ่งทีม ชนะ 2 ใน 3 ยก'), h('p.mut.sm', z.duel?.army ? 'พาคณะเงาลงสนาม' : 'ไม่ใช้เงา')]; }
     else { const q = QUESTS[H.quest]; if (q) { const v = Math.min(q.goal.n, questHave(H, q)); k = `q${q.id}${v}`; if (k !== this.trackKey) kids = [h('small.mut', q.ch), h('h4', q.name), h('p', v >= q.goal.n ? (g.input.touch ? 'สำเร็จแล้ว แตะปุ่มม้วนกระดาษเพื่อรับรางวัล' : 'สำเร็จแล้ว กด J รับรางวัล') : q.text), h('div.meter', h('i', { style: { transform: `scaleX(${v / q.goal.n})` } }))]; } else { k = 'end'; if (k !== this.trackKey) kids = [h('h4', 'จบเรื่องหลักแล้ว'), h('p', 'ลงเกต S แบบคลั่งต่อได้เลย')]; } }
     if (k !== this.trackKey) { this.trackKey = k; fill(this.track, kids); }
   }
@@ -131,14 +135,14 @@ export class Hud {
       let t = U.get(k); if (!t) { const nm = h('span'), sm = h('small'), bub = h('div.bub'); t = { el: h('div.tag.sh', { class: c }, bub, nm, sm), nm, sm, bub, t: 0, on: true }; U.set(k, t); this.tags.append(t.el); } t.on = true;
       text(t.nm, name); text(t.sm, sub); css(t.nm, 'color', col); css(t.el, 'transform', `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px) translate(-50%,-100%)`); css(t.el, 'opacity', Math.min(1, (far - d) / 4 + 0.15).toFixed(2)); const b = this.bubs.get(id); if (b && T > b.t) this.bubs.delete(id); const s = b && T < b.t ? b.m : ''; text(t.bub, s); css(t.bub, 'display', s ? '' : 'none');
     };
-    for (const m of g.mates.values()) { const p = g.peer(m.id); if (p) put(`p${m.id}`, m.x, (m.a?.y ?? 0) + (m.down ? 0.9 : 2.05), m.z, p.name, g.hub ? TITLES.find((t) => t.id === p.title)?.name ?? '' : '', g.foeOf(m.id) ? '#ff86b6' : AURAS[p.look.aura]!.soft, '', 60, m.id); }
+    for (const m of g.mates.values()) { const p = g.peer(m.id); if (p) put(`p${m.id}`, m.x, (m.a?.y ?? 0) + (m.down ? 0.9 : 2.05), m.z, p.name, g.hub ? TITLES.find((t) => t.id === p.title)?.name ?? '' : '', g.foeOf(m.id) ? '#ff86b6' : g.watching && g.zone!.duel?.mode === 'team' ? SIDEC[m.tm] ?? '#fff' : AURAS[p.look.aura]!.soft, '', 60, m.id); }
     const mine = this.bubs.get(g.id); if (mine) put('me', me.x, me.y + 2.05, me.z, '', '', '#fff', '', 99, g.id);
     if (g.stage instanceof HubStage) for (const q of g.stage.npcs) put(`n${q.spot.id}`, q.spot.x, g.stage.yAt(q.spot.x, q.spot.z) + 2.1, q.spot.z, q.spot.who ?? q.spot.name, q.spot.who ? q.spot.name : '', '#ffcf7a', '', 26);
     if (g.hub) { for (const s of SPOTS) if (s.act === 'gate' && Math.hypot(s.x - me.x, s.z - me.z) < 70) { const G = GATES[s.gate as GateId]; put(`g${s.id}`, s.x, g.stage.yAt(s.x, s.z) + 6.6, s.z, `เกต ${G.id} · ${G.name}`, `เลเวล ${G.lv[0]}–${G.lv[1]}`, G.color, '', 70); } }
     else for (const u of g.units.map.values()) if (u.alive && u.def.tier === 1 && u.tm !== me.team) put(`u${u.id}`, u.x, u.y + u.h + 0.75, u.z, u.name, `เลเวล ${u.lv}${u.af.length ? ` · ${u.af.map((a) => AFFIXES[a].name).join(' · ')}` : ''}`, '#ffd9a0', '', 24);
     for (const [k, t] of U) if (!t.on) { t.el.remove(); U.delete(k); }
     // เป้าที่เล็ง
-    const L = g.hub && !me.combat ? null : me.target, q = L && this.proj(L.x, L.y + foeH(L) * 0.55, L.z); css(this.ret, 'display', q ? '' : 'none'); if (q) { css(this.ret, 'transform', `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`); cls(this.ret, 'lk', !!me.lock); }
+    const L = (g.hub || g.watching) && !me.combat ? null : me.target, q = L && this.proj(L.x, L.y + foeH(L) * 0.55, L.z); css(this.ret, 'display', q ? '' : 'none'); if (q) { css(this.ret, 'transform', `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px)`); cls(this.ret, 'lk', !!me.lock); }
     this.way();
   }
   /** ลูกศรนำทางไปจุดหมายของภารกิจ */

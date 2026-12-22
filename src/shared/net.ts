@@ -100,7 +100,7 @@ export type Down =
   | { t: 'me'; h: Partial<Hero> }
   | { t: 'peers'; l: Peer[] }
   | { t: 'pong'; c: number; s: number }
-  | { t: 'zone'; k: 'hub' | 'gate' | 'duel'; id: string; seed: number; g?: GateId; lv?: number; frenzy?: boolean; x: number; z: number; y: number; tm: number; rooms?: number[]; duel?: DuelLobby; watch?: boolean }
+  | { t: 'zone'; k: 'hub' | 'gate' | 'duel'; id: string; seed: number; g?: GateId; lv?: number; frenzy?: boolean; x: number; z: number; y: number; tm: number; rooms?: number[]; duel?: DuelLobby; watch?: boolean; /** ยกที่แต่ละฝั่งชนะแล้ว */ wins?: [number, number][] }
   | SpawnMsg
   | { t: 'rm'; id: number; how: 'die' | 'fade' | 'gone' }
   | { t: 'atk'; id: number; a: string; at: number; y: number; p?: [number, number][]; sp: number; tg?: number }

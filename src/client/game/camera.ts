@@ -28,9 +28,10 @@ export class CamRig {
   look(dx: number, dy: number) { if (dx || dy) this.idle = 0; this.yaw -= dx * this.sens; this.pitch = clamp(this.pitch + dy * this.sens * this.invert, -0.42, 1.25); }
   /** ทิศเดินบนพื้นจากปุ่ม: x ขวา y หน้า */
   dir(mx: number, my: number) { return Math.atan2(Math.sin(this.yaw) * my - Math.cos(this.yaw) * mx, Math.cos(this.yaw) * my + Math.sin(this.yaw) * mx); }
-  update(dt: number, me: { x: number; y: number; z: number; yaw: number }, st: Stage, fx: Fx, o: { lock?: { x: number; y: number; z: number; h: number } | null; big?: number; run?: boolean; follow?: boolean; fast?: number }) {
+  update(dt: number, me: { x: number; y: number; z: number; yaw: number }, st: Stage, fx: Fx, o: { lock?: { x: number; y: number; z: number; h: number } | null; big?: number; run?: boolean; follow?: boolean; fast?: number; /** ผู้ชม: หันช้า ๆ และรอนานกว่าก่อนหันให้เอง */ calm?: boolean; /** หมุนรอบเองเมื่อไม่แตะ */ drift?: number }) {
     this.t += dt; this.idle += dt; const c = this.cam, H = this.hold;
-    if (o.lock) { const w = Math.atan2(o.lock.x - me.x, o.lock.z - me.z); if (this.idle > 0.35) { this.yaw += angDiff(w, this.yaw) * Math.min(1, dt * 5.5); this.pitch += (0.2 - this.pitch) * Math.min(1, dt * 1.6); } }
+    if (o.lock) { const w = Math.atan2(o.lock.x - me.x, o.lock.z - me.z); if (this.idle > (o.calm ? 2.2 : 0.35)) { this.yaw += angDiff(w, this.yaw) * Math.min(1, dt * (o.calm ? 1.5 : 5.5)); if (!o.calm) this.pitch += (0.2 - this.pitch) * Math.min(1, dt * 1.6); } }
+    else if (o.drift && this.idle > 4) this.yaw += dt * o.drift;
     else if (o.follow && o.run && this.idle > 0.9) { const d = angDiff(me.yaw, this.yaw); if (Math.abs(d) < 2.5) this.yaw += d * Math.min(1, dt * 0.75); }
     if (H?.yaw !== undefined && this.back === null) this.back = this.yaw; if (!H && this.back !== null) { const d = angDiff(this.back, this.yaw); this.yaw += d * Math.min(1, dt * 6); if (Math.abs(d) < 0.02 || this.idle < 0.05) this.back = null; }
     if (H) { if (H.yaw !== undefined) this.yaw += angDiff(H.yaw, this.yaw) * Math.min(1, dt * 4); if (H.pitch !== undefined) this.pitch += (H.pitch - this.pitch) * Math.min(1, dt * 4); }
@@ -38,7 +39,7 @@ export class CamRig {
     const first = !this.ready; if (first) { this.focus.set(fx0, fy, fz); this.ready = true; } const k = 1 - Math.exp(-dt * 16); this.focus.x += (fx0 - this.focus.x) * k; this.focus.z += (fz - this.focus.z) * k; this.focus.y += (fy - this.focus.y) * (1 - Math.exp(-dt * 9));
     const want = (H?.dist ?? this.dist) + (o.big ?? 0) * 2.6, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), dx = -sn * cp, dy = sp, dz = -cs * cp;
     // ไล่จากหัวไปหากล้อง หยุดก่อนถึงกำแพง
-    let L = want; const wall = st.kind === 'gate' ? 6.6 : 0; for (let s = 0.5; s <= want; s += 0.22) { const x = this.focus.x + dx * s, y = this.focus.y + dy * s, z = this.focus.z + dz * s; if (solidAt(st.col, x, y, z, 0.22, wall) || y < st.yAt(x, z) + 0.22) { L = Math.max(0.9, s - 0.28); break; } }
+    let L = want; const wall = st.kind === 'gate' ? 6.6 : 0, ring = st.kind === 'duel' ? 30 * 30 : 1e9; for (let s = 0.5; s <= want; s += 0.22) { const x = this.focus.x + dx * s, y = this.focus.y + dy * s, z = this.focus.z + dz * s; if (x * x + z * z > ring || solidAt(st.col, x, y, z, 0.22, wall) || y < st.yAt(x, z) + 0.22) { L = Math.max(0.9, s - 0.28); break; } }
     this.cur = first ? L : L < this.cur ? this.cur + (L - this.cur) * Math.min(1, dt * 22) : this.cur + (L - this.cur) * Math.min(1, dt * 3.4);
     this.sideK += ((H?.side ?? this.side * Math.min(1, this.cur / 4) * (o.big ? 0.4 : 1)) - this.sideK) * Math.min(1, dt * 6); const side = this.sideK, rx = -cs * side, rz = sn * side;
     c.position.set(this.focus.x + dx * this.cur + rx, Math.max(st.yAt(this.focus.x + dx * this.cur, this.focus.z + dz * this.cur) + 0.25, this.focus.y + dy * this.cur), this.focus.z + dz * this.cur + rz);

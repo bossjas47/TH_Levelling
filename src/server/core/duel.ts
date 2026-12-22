@@ -66,7 +66,7 @@ export class DuelZone extends Battle {
     this.spot(p);
     this.sendZone(p);
   }
-  sendZone(p: Player) { p.push({ t: 'zone', k: 'duel', id: this.id, seed: 1, x: r2(p.x), z: r2(p.z), y: r2(p.yaw), tm: 0, duel: this.lobby, watch: p.watch }); }
+  sendZone(p: Player) { p.push({ t: 'zone', k: 'duel', id: this.id, seed: 1, x: r2(p.x), z: r2(p.z), y: r2(p.yaw), tm: 0, duel: this.lobby, watch: p.watch, wins: [...this.wins] }); }
   private spot(p: Player) {
     const ids = [...this.sideOf.keys()], i = ids.indexOf(p.id);
     if (i < 0) { const a = p.id * 0.9; p.place(Math.sin(a) * (DUEL_R + 3), Math.cos(a) * (DUEL_R + 3), a + Math.PI); return; }

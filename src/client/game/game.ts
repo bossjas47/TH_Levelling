@@ -108,9 +108,11 @@ export class Game implements Host {
   name(id: number) { return this.peer(id)?.name ?? '?'; }
   glow(id: number) { return hex(AURAS[this.peer(id)?.look.aura ?? 0]!.hex, 1.45); }
   get hub() { return this.zone?.k === 'hub'; }
+  /** กำลังนั่งดูประลอง ไม่ได้ลงสนาม */ get watching() { return this.zone?.k === 'duel' && !!this.zone.watch; }
+  /** คนที่กล้องผู้ชมตามอยู่ (0 = ดูทั้งลาน) */ eye = 0; /** จุดที่กล้องผู้ชมสนใจ */ readonly seat = { x: 0, y: 0, z: 0, yaw: 0, d: 14, t: 0 }; /** ยกที่แต่ละฝั่งชนะ */ readonly score = new Map<number, number>();
   /** ผู้เล่นคนนี้อยู่ฝั่งตรงข้ามในลานประลองไหม */
-  foeOf(id: number) { const m = this.hostile && id !== this.id ? this.mates.get(id) : null; return !!m && m.tm > 0 && m.tm !== this.me?.team; }
-  rivals(): Actor[] { if (!this.hostile) return []; const t = this.me!.team, o: Actor[] = []; for (const m of this.mates.values()) if (m.a && m.tm > 0 && m.tm !== t) o.push(m.a); return o; }
+  foeOf(id: number) { const m = this.hostile && !this.watching && id !== this.id ? this.mates.get(id) : null; return !!m && m.tm > 0 && m.tm !== this.me?.team; }
+  rivals(): Actor[] { if (!this.hostile || this.watching) return []; const t = this.me!.team, o: Actor[] = []; for (const m of this.mates.values()) if (m.a && m.tm > 0 && m.tm !== t) o.push(m.a); return o; }
   deny(slot: string, why: string) { this.sound.play('deny', undefined, undefined, 0.7); this.ui.deny(slot, why); }
   login(l: Login) { this.net.connect(l); }
 
@@ -129,23 +131,38 @@ export class Game implements Host {
     if (this.ui.wheel.open) this.ui.wheel.feed(lx, ly); else this.cam.look(lx, ly); if (wh && !this.ui.wheel.open) { this.opts.dist = this.cam.dist = clamp(this.cam.dist + wh * 0.4, 3.2, 9.5); }
     let vis = real; if (fx.stop > 0) { fx.stop -= real; vis = real * 0.04; } const soft = me.slowmo > 0 ? real * 0.35 : vis;
     if (this.input.enabled) this.keys(me, real);
-    me.frozen = this.frozen; if (this.hub) { const d = DUMMY(); me.combat = !!d && Math.hypot(d.x - me.x, d.z - me.z) < 8.5; av.combat = me.combat; }
+    const W = this.watching ? this.watch(real) : null, at = W ? this.seat : me; me.frozen = this.frozen || !!W; if (this.hub) { const d = DUMMY(); me.combat = !!d && Math.hypot(d.x - me.x, d.z - me.z) < 8.5; av.combat = me.combat; }
     me.update(vis, real); av.update(vis); S.blobs.begin(); if (!av.has('veil')) S.blobs.put(me.x, me.y, me.z, 0.5, av.hop);
     const R = now - this.units.delay, T = performance.now(); for (const m of this.mates.values()) { if (T - m.seen > 1600) { m.drop(); this.mates.delete(m.id); continue; } m.update(real, R); if (m.a?.av.group.visible && !m.a.has('veil')) S.blobs.put(m.x, m.a.y, m.z, 0.5, m.a.hop); }
-    this.units.update(vis, now, S, v.fr); this.marks(now, real); fx.ear.x = me.x; fx.ear.z = me.z; fx.update(soft, real, now);
+    this.units.update(vis, now, S, v.fr); this.marks(now, real); fx.ear.x = at.x; fx.ear.z = at.z; fx.update(soft, real, now);
     const L = me.lock, B = this.boss, big = B && !B.dead && Math.hypot(B.x - me.x, B.z - me.z) < 30 ? clamp((B.h - 2.2) / 5, 0, 1) : 0, fast = me.mv === MV.sprint ? 1 : 0; this.rush += ((me.slowmo > 0 ? 0.9 : fast && !this.hub ? 0.35 : 0) - this.rush) * Math.min(1, real * 8);
-    this.cam.update(real, { x: me.x, y: me.y + av.hop * 0.4, z: me.z, yaw: me.yaw }, S, fx, { lock: L ? { x: L.x, y: L.y, z: L.z, h: foeH(L) } : null, big, run: me.mv === MV.run || me.mv === MV.sprint, follow: true, fast });
+    if (W) this.cam.update(real, this.seat, S, fx, W); else this.cam.update(real, { x: me.x, y: me.y + av.hop * 0.4, z: me.z, yaw: me.yaw }, S, fx, { lock: L ? { x: L.x, y: L.y, z: L.z, h: foeH(L) } : null, big, run: me.mv === MV.run || me.mv === MV.sprint, follow: true, fast });
     v.aim(); S.update(real, v.cam, v.fr, me); S.blobs.end();
-    const e = this.sound.ear; e.x = me.x; e.z = me.z; e.yaw = this.cam.yaw;
+    const e = this.sound.ear; e.x = at.x; e.z = at.z; e.yaw = this.cam.yaw;
     const u = v.post.u; this.hurt = Math.max(0, this.hurt - real * 2.4); u.uHurt!.value = Math.min(1, this.hurt); const low = av.down ? 1 : me.hp / me.mx < 0.3 ? 1 - me.hp / me.mx / 0.3 : 0; u.uLow!.value += ((this.hub ? 0 : low) - u.uLow!.value) * Math.min(1, real * 4); u.uRush!.value = this.rush;
     if (this.flash.w > 0) this.flash.w = Math.max(0, this.flash.w - real * 3); (u.uFlash!.value as THREE.Vector4).copy(this.flash);
     if ((this.scanAt -= real) <= 0) { this.scanAt = 0.1; this.scan(me, now); this.music(me); }
     v.draw(S.scene, soft);
   }
+  /** กล้องผู้ชมประลอง: มองทั้งลาน หรือตามใครสักคนโดยหันหาคู่ต่อสู้ให้เอง */
+  private watch(real: number) {
+    const q = this.seat, i = this.input, all = [...this.mates.values()].filter((m) => m.tm > 0), up = all.filter((m) => !m.down);
+    if (i.take('atk') || i.take('lock') || i.take('next')) this.seatGo(1); else if (i.take('dodge')) this.seatGo(-1);
+    let M = this.eye ? this.mates.get(this.eye) : undefined; q.t = M?.down ? q.t + real : 0; if (this.eye && (!M || q.t > 2.4)) { this.eye = 0; M = undefined; this.cam.pitch = 0.5; }
+    if (M) {
+      let n: Mate | null = null, b = 1e9; for (const m of up) if (m.tm !== M.tm) { const d = Math.hypot(m.x - M.x, m.z - M.z); if (d < b) { b = d; n = m; } }
+      q.x = M.x; q.z = M.z; q.y = M.a?.y ?? 0; q.yaw = M.a?.yaw ?? 0; this.cam.hold = { dist: this.cam.dist + 1.2, side: 0.3 }; return { lock: n ? { x: n.x, y: 0, z: n.z, h: 1.8 } : null, calm: true };
+    }
+    const l = up.length ? up : all, k = 1 - Math.exp(-real * 2); let x = 0, z = 0, r = 0; for (const m of l) { x += m.x / l.length; z += m.z / l.length; } for (const m of l) r = Math.max(r, Math.hypot(m.x - x, m.z - z));
+    q.x += (x - q.x) * k; q.z += (z - q.z) * k; q.y = 0; q.d += (r - q.d) * k; this.cam.hold = { dist: clamp((5.6 + q.d * 1.3) * (this.cam.dist / 6), 6, 24), side: 0, up: 1 }; return { lock: null, calm: true, drift: 0.07 };
+  }
+  /** เปลี่ยนคนที่ดู: ทั้งลาน → คนแรก → … */
+  seatGo(d: number) { const ids = [0, ...[...this.mates.values()].filter((m) => m.tm > 0).map((m) => m.id).sort((a, b) => a - b)]; this.seatTo(ids[(ids.indexOf(this.eye) + d + ids.length) % ids.length] ?? 0); }
+  seatTo(id: number) { this.eye = id; this.seat.t = 0; this.cam.pitch = id ? 0.3 : 0.5; this.sound.play('lock'); }
   /** ฉายแสงขาววาบ */
   private blink(c: THREE.Color | number, a: number) { const k = new THREE.Color(c as number); this.flash.set(k.r, k.g, k.b, a); }
   private music(me: Me) {
-    const z = this.zone!; let near = 0; if (z.k !== 'hub') for (const f of me.foes) if (Math.hypot(f.x - me.x, f.z - me.z) < 22) near++;
+    const z = this.zone!, o = this.watching ? this.seat : me; let near = this.watching ? 2 : 0; if (z.k !== 'hub') for (const f of me.foes) if (Math.hypot(f.x - o.x, f.z - o.z) < 22) near++;
     this.sound.heat = Math.min(1, near / 5); this.sound.music(z.k === 'hub' ? 'hub' : z.k === 'duel' ? 'duel' : this.boss && !this.boss.dead ? 'boss' : 'gate', z.g ? GATE_IDS.indexOf(z.g) : 0);
   }
 
@@ -179,7 +196,8 @@ export class Game implements Host {
   private scan(me: Me, now: number) {
     const x = me.x, z = me.z, d = (o: { x: number; z: number }) => Math.hypot(o.x - x, o.z - z); let A: Act | null = null, best = 1e9; const add = (dist: number, max: number, pri: number, f: () => Act) => { if (dist > max) return; const s = dist - pri; if (s < best) { best = s; A = f(); } };
     if (!me.av.down && !this.carving) {
-      if (this.hub) for (const s of SPOTS) { const a = SPOT_ACT[s.act]; if (a) add(d(s), s.r, 0, () => a(this, s)); }
+      if (this.watching) add(0, 1, 0, () => ({ key: 'seat', text: 'เลิกดู', sub: 'กดค้างไว้', hold: 0.8, icon: 'door', go: () => this.net.send({ t: 'leave' }) }));
+      else if (this.hub) for (const s of SPOTS) { const a = SPOT_ACT[s.act]; if (a) add(d(s), s.r, 0, () => a(this, s)); }
       else if (this.stage instanceof GateStage) {
         const G = this.stage;
         for (const m of this.mates.values()) if (m.down) add(d(m), 3.4, 20, () => ({ key: `lift${m.id}`, text: `ดึงขวัญ ${this.name(m.id)}`, sub: 'กดค้างไว้', hold: 1.1, icon: 'thread', go: () => this.net.send({ t: 'lift', id: m.id }) }));
@@ -228,7 +246,7 @@ export class Game implements Host {
       if (n !== this.loadN) { if (S.kind !== 'hub' && S !== this.stage) S.dispose(); return; }
       this.show = null; this.stage = S; if (old && old !== S && old.kind !== 'hub') old.dispose(); S.scene.add(this.world); S.enter(this.view);
       if (S instanceof GateStage) m.rooms?.forEach((s, i) => S.room(i, s)); const me = this.me!; me.clear(); me.av.stopAct(); me.av.down = false; me.av.buffs.clear(); me.place(m.x, m.z, m.y); me.team = m.k === 'duel' ? this.side(this.id) : 1; me.combat = me.av.combat = m.k !== 'hub'; if (m.k === 'duel' && m.watch) me.combat = me.av.combat = false;
-      this.cam.hold = null; this.cam.snap(m.y); this.startAt = m.tm; this.frozen = m.k === 'duel' && !m.watch; this.cam.update(0.016, { x: me.x, y: me.y, z: me.z, yaw: me.yaw }, S, this.fx, {}); this.view.aim(); me.av.update(0.01);
+      this.cam.hold = null; this.cam.snap(m.y); this.eye = 0; Object.assign(this.seat, { x: 0, z: 0, d: 14, t: 0 }); if (this.watching) this.cam.pitch = 0.5; this.score.clear(); for (const [s, w] of m.wins ?? []) this.score.set(s, w); this.startAt = m.tm; this.frozen = m.k === 'duel' && !m.watch; this.cam.update(0.016, { x: me.x, y: me.y, z: me.z, yaw: me.yaw }, S, this.fx, {}); this.view.aim(); me.av.update(0.01);
       await this.view.gl.compileAsync(S.scene, this.view.cam).catch(() => {}); if (n !== this.loadN) return;
       this.busyLoad = false; this.net.send({ t: 'ready' }); this.ui.play(); setTimeout(() => { if (n === this.loadN) { this.ui.load(false); if (g) { this.sound.play('portal'); this.ui.big({ title: g.name, sub: `${g.sub} · เลเวล ${m.lv}${m.frenzy ? ' · คลั่ง' : ''}`, rank: g.id, color: g.color, sec: 2.6 }); } } }, 260);
     } catch (e) { console.error(e); this.ui.load(true, 'โหลดฉากไม่สำเร็จ', 'ลองรีเฟรชหน้านี้อีกครั้ง', 'skull'); }
@@ -311,7 +329,7 @@ export class Game implements Host {
       case 'chest': { this.opened.add(m.i); const G = this.stage; if (G instanceof GateStage) { G.lid(m.i); const c = G.dun.chests[m.i]!; this.sound.play('chest', c.x, c.z); fx.loot(c.x, c.z, 3); fx.flare(c.x, 1, c.z, 7, COL.gold, 1.6, 0.6); } this.scanAt = 0; return; }
       case 'clear': { this.cleared = m; this.setSeal(null); this.sound.play('win'); fx.frame(0.6); if (this.stage instanceof GateStage) this.stage.showExit(); setTimeout(() => this.ui.clear(m), 1400); return; }
       case 'count': this.frozen = m.n > 0; this.ui.count(m.n); this.sound.play(m.n ? 'count' : 'go'); if (m.n === 3 || m.n === 4) { this.ui.wipe(false); me.av.down = false; } return;
-      case 'duelEnd': this.frozen = true; this.ui.duelEnd(m); this.sound.play(this.zone?.watch || m.names.includes(this.hero!.name) ? 'win' : 'lose'); return;
+      case 'duelEnd': if (m.win) { const s = Math.abs(m.win); this.score.set(s, (this.score.get(s) ?? 0) + 1); } this.frozen = true; this.ui.duelEnd(m); this.sound.play(this.zone?.watch || m.names.includes(this.hero!.name) ? 'win' : 'lose'); return;
       case 'tp': this.moved(m); return;
       case 'order': { const a = this.actor(m.id); if (m.p) { fx.mark(DK.aim, m.p[0], m.p[1], 1.6, this.glow(m.id), 1.4); } if (m.id !== this.id) a?.gesture('command', 0.7); return; }
       case 'emote': { const a = this.actor(m.id); if (!a) return; if (m.e.startsWith('drink:')) { a.gesture('drink', 0.7); fx.heal(a.x, a.y, a.z, m.e.endsWith('mp') ? COL.blue : m.e.endsWith('hp') ? COL.red : COL.gold, 12); this.sound.play('potion', a.x, a.z); } else a.gesture(m.e); return; }
