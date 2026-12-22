@@ -311,7 +311,7 @@ export class Game implements Host {
       case 'chest': { this.opened.add(m.i); const G = this.stage; if (G instanceof GateStage) { G.lid(m.i); const c = G.dun.chests[m.i]!; this.sound.play('chest', c.x, c.z); fx.loot(c.x, c.z, 3); fx.flare(c.x, 1, c.z, 7, COL.gold, 1.6, 0.6); } this.scanAt = 0; return; }
       case 'clear': { this.cleared = m; this.setSeal(null); this.sound.play('win'); fx.frame(0.6); if (this.stage instanceof GateStage) this.stage.showExit(); setTimeout(() => this.ui.clear(m), 1400); return; }
       case 'count': this.frozen = m.n > 0; this.ui.count(m.n); this.sound.play(m.n ? 'count' : 'go'); if (m.n === 3 || m.n === 4) { this.ui.wipe(false); me.av.down = false; } return;
-      case 'duelEnd': this.frozen = true; this.ui.duelEnd(m); this.sound.play(m.names.includes(this.hero!.name) ? 'win' : 'lose'); return;
+      case 'duelEnd': this.frozen = true; this.ui.duelEnd(m); this.sound.play(this.zone?.watch || m.names.includes(this.hero!.name) ? 'win' : 'lose'); return;
       case 'tp': this.moved(m); return;
       case 'order': { const a = this.actor(m.id); if (m.p) { fx.mark(DK.aim, m.p[0], m.p[1], 1.6, this.glow(m.id), 1.4); } if (m.id !== this.id) a?.gesture('command', 0.7); return; }
       case 'emote': { const a = this.actor(m.id); if (!a) return; if (m.e.startsWith('drink:')) { a.gesture('drink', 0.7); fx.heal(a.x, a.y, a.z, m.e.endsWith('mp') ? COL.blue : m.e.endsWith('hp') ? COL.red : COL.gold, 12); this.sound.play('potion', a.x, a.z); } else a.gesture(m.e); return; }

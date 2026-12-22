@@ -15,17 +15,25 @@ export const DUEL_R = 21;
 const LV = 60, PVP = 0.062;
 /** วินาทีที่เริ่มเร่ง และวินาทีที่ตัดสินด้วยเลือดที่เหลือ */
 const HEAT = 60, LIMIT = 130;
-/** ปรับแรงกับเลือดของแต่ละอาชีพเฉพาะในลานประลอง วัดด้วย tests/duel.ts */
-const TUNE: Record<string, [number, number]> = { boxer: [1.25, 1.22], glaive: [1.12, 1.14], assassin: [1.02, 1.06], guardian: [0.85, 0.9], ranger: [0.92, 0.95], mystic: [1.04, 1], healer: [0.98, 1] };
+/** ฝั่งที่คนน้อยกว่าได้แรงกับเลือดเพิ่ม (อัตราส่วนคน ยกกำลังค่านี้) */
+const EDGE = 0.9;
+/** ปรับ [แรง, เลือด] ของแต่ละอาชีพเฉพาะในลานประลอง แยกตามแบบการประลอง วัดด้วย tests/duel.ts */
+type Kind = 'solo' | 'army' | 'team' | 'ffa';
+export const TUNE: Record<Kind, Record<string, [number, number]>> = {
+  solo: { assassin: [1, 1.04], boxer: [1.44, 1.41], guardian: [0.96, 1.02], glaive: [1.2, 1.22], ranger: [0.83, 0.85], mystic: [0.88, 0.85], healer: [1.06, 1.08] },
+  army: { assassin: [1.19, 1.23], boxer: [1.43, 1.4], guardian: [1.05, 1.11], glaive: [1.4, 1.43], ranger: [0.82, 0.84], mystic: [0.67, 0.65], healer: [0.81, 0.83] },
+  team: { assassin: [1.13, 1.17], boxer: [1.47, 1.44], guardian: [1.18, 1.25], glaive: [1.2, 1.22], ranger: [0.86, 0.88], mystic: [0.86, 0.83], healer: [0.68, 0.7] },
+  ffa: { assassin: [1.54, 1.59], boxer: [1.65, 1.65], guardian: [0.84, 0.87], glaive: [1.46, 1.5], ranger: [0.57, 0.59], mystic: [0.87, 0.85], healer: [0.89, 0.91] },
+};
 /** ทุกคนเลเวล 60 ของเกรดเดียวกัน แต่ยังคงสัดส่วนแต้มที่อัป สาย และสกิลติดตัวของตัวเอง */
-function fair(h: Hero): Derived {
+function fair(h: Hero, kind: Kind): Derived {
   let sum = 0;
   for (const k of STATS) sum += h.alloc[k];
   const a = zeroStats() as StatMap;
   for (const k of STATS) a[k] = Math.round(sum > 0 ? (h.alloc[k] / sum) * 295 : 59);
   const R = new Rng(77), gear = (['weapon', 'armor', 'gloves', 'boots', 'charm'] as const).map((s, i) => ({ ...rollItem(R, i, LV, 'C', 2, s), m: [] }));
   const mods = heroMods({ ...h, equip: {} });
-  const d = derive({ cls: h.cls, level: LV, alloc: a, mods: [...mods, ...gear.map(itemMods)] }), [A, B] = TUNE[h.cls] ?? [1, 1];
+  const d = derive({ cls: h.cls, level: LV, alloc: a, mods: [...mods, ...gear.map(itemMods)] }), [A, B] = TUNE[kind][h.cls] ?? [1, 1];
   d.atk *= A; d.hp = Math.round(d.hp * B); return d;
 }
 
@@ -36,23 +44,25 @@ export class DuelZone extends Battle {
   private at = 0; private last = -1;
   private sideOf = new Map<number, number>();
   private began = 0; private rounds = 0; private hot = false;
+  /** ฝั่งที่คนน้อยกว่า: จำนวนคนฝั่งใหญ่สุดหารด้วยฝั่งตัวเอง */ private edge = new Map<number, number>();
 
   constructor(game: Game, id: string, readonly lobby: DuelLobby) {
     super(game, id, 'duel');
     this.pvp = PVP;
     this.col.extra = (p, r) => { const d = Math.hypot(p.x, p.z), R = DUEL_R - r; if (d > R) { p.x *= R / d; p.z *= R / d; } };
     for (const [id2, s] of lobby.sides) if (s > 0) this.sideOf.set(id2, lobby.mode === 'ffa' ? id2 : s);
+    if (lobby.mode === 'team') { const n = new Map<number, number>(); for (const s of this.sideOf.values()) n.set(s, (n.get(s) ?? 0) + 1); const top = Math.max(1, ...n.values()); for (const [s, c] of n) this.edge.set(s, top / c); }
     this.at = this.now + 20000;
   }
   protected override frozen() { return this.phase !== 'fight'; }
   protected override ghostStats(p: Player, s: Shadow) { const q = shadowStats({ ...s, l: LV, g: Math.min(3, s.g) }, 0.7 + p.d.might * 0.3); return { atk: q.atk * 0.75, hp: q.hp * 1.5 }; }
-  protected override ghostLimit(_p: Player) { const n = this.sideOf.size; return this.lobby.army ? (n <= 2 ? 8 : n <= 4 ? 5 : 4) : 0; }
+  protected override ghostLimit(p: Player) { const n = this.sideOf.size; return this.lobby.army ? Math.min(8, Math.round((n <= 2 ? 8 : n <= 4 ? 5 : 4) * (this.edge.get(p.team) ?? 1))) : 0; }
 
   enter(p: Player) {
     this.players.set(p.id, p); p.zone = this; p.ready = false; p.clearFight();
     const s = this.sideOf.get(p.id);
     p.watch = !s; p.team = s ? s : 0;
-    p.d = fair(p.hero); p.hp = p.d.hp; p.mp = p.d.mp; p.ult = 0; p.lastV = '';
+    p.d = fair(p.hero, this.lobby.mode === 'ffa' ? 'ffa' : this.sideOf.size > 2 ? 'team' : this.lobby.army ? 'army' : 'solo'); const e = (this.edge.get(p.team) ?? 1) ** EDGE; p.d.atk *= e; p.d.hp = Math.round(p.d.hp * e); p.hp = p.d.hp; p.mp = p.d.mp; p.ult = 0; p.lastV = '';
     this.spot(p);
     this.sendZone(p);
   }
@@ -89,7 +99,7 @@ export class DuelZone extends Battle {
     for (const p of this.players.values()) {
       if (p.watch) continue;
       this.dismiss(p); this.packs.delete(p.id);
-      p.down = false; p.hp = p.d.hp; p.mp = p.d.mp; p.buffs.clear(); p.cds.clear(); p.casts.length = 0; p.inv.length = 0; p.shield = 0; p.rolls = p.d.dodges; p.swapAt = 0;
+      p.down = false; p.freeRise = true; p.hp = p.d.hp; p.mp = p.d.mp; p.buffs.clear(); p.cds.clear(); p.casts.length = 0; p.inv.length = 0; p.shield = 0; p.rolls = p.d.dodges; p.swapAt = 0;
       this.spot(p);
       this.bcast({ t: 'wake', id: p.id, hp: p.hp });
       this.bcast({ t: 'tp', id: p.id, x: r2(p.x), z: r2(p.z), y: r2(p.yaw), how: 'go' });

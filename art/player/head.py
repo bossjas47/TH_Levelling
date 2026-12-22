@@ -279,16 +279,56 @@ def _band(m):
         lock(m, [(0.012 * s, 0.126, Z + 0.060), (0.030 * s, 0.165, Z - 0.03), (0.022 * s, 0.180, Z - 0.17)], 0.030, 13, 0.006, side=(1, 0, 0), bones=["hair1", "hair2"], taper=(0.6, 1, 1, 0.3))
 
 
-@acc("mask")      # หน้ากากครึ่งล่างแล็กเกอร์ดำ ลายทอง
+@acc("mask")      # หน้ากากครึ่งล่างแล็กเกอร์ดำ ลายทอง: ผิวตาข่ายที่ยิงเส้นไปแนบหน้าจริง จึงแนบสนิททุกจุด
 def _mask(m):
-    s = S.Sculpt(22, voxel=0.0070, adapt=0.25)
-    s.add(profile("a", 0.0070), 0.01, "head")
-    s.cut(profile("a", 0.0020), 0.002)
-    s.cut(S.halfspace((0, 0.006, 0), (0, -1, 0), 1), 0.003)
-    s.cut(S.halfspace((0, -0.10, Z - 0.026), (0, 0.30, -1), 1), 0.004)
-    s.add(S.cone((0, -0.092, Z - 0.030), (0, -0.100, Z - 0.046), 0.008, 0.009), 0.010, "head")
-    m.sculpt(s, tris=360, field=False)
-    m.add(S.slab([(-0.030, 0.0), (-0.012, -0.008), (0, -0.020), (0.012, -0.008), (0.030, 0.0), (0.010, 0.006), (0, 0.002), (-0.010, 0.006)], 0.004, 21, "xz", 0.001, (0, -0.0970, Z - 0.066)), bone="head")
+    f = S.Sculpt(22, voxel=0.01)
+    f.add(profile("a"), 0.01, "head").add(S.cone((0, -0.0825, Z - 0.006), (0, -0.0900, Z - 0.0385), 0.0040, 0.0046), 0.016, "head")
+    o = np.array([0, -0.006, Z - 0.052])
+
+    def skin(th, el, off):
+        """จุดที่ห่างผิวหน้า off เมตร  th = องศาซ้ายขวาจากหน้าตรง  el = องศาเงย"""
+        a, e = math.radians(th), math.radians(el)
+        d = np.array([math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)])
+        lo, hi = 0.02, 0.20
+        for _ in range(26):
+            t = (lo + hi) / 2
+            if float(f.dist((o + d * t)[None, :].astype(np.float32))[0]) < off:
+                lo = t
+            else:
+                hi = t
+        return o + d * lo
+
+    def top(th):
+        k = abs(th) / 84
+        return 17.5 - 17 * min(1, k * 2.1) ** 1.6 + 13 * max(0, k - 0.45) ** 1.2      # คร่อมสันจมูก เว้าใต้ตา แล้วเชิดขึ้นหาหู
+
+    def low(th):
+        k = abs(th) / 84
+        return -47 + 21 * k ** 1.5
+    U = [-84, -72, -60, -48, -37, -27, -18, -9, 0, 9, 18, 27, 37, 48, 60, 72, 84]
+    W, V, F = 7, [], []
+    for th in U:
+        for j in range(W):
+            t = j / (W - 1)
+            V.append(skin(th, top(th) + (low(th) - top(th)) * t, 0.0052))
+    n = len(U)
+    for i in range(n - 1):
+        for j in range(W - 1):
+            a, b = i * W + j, (i + 1) * W + j
+            F.append((a, a + 1, b + 1, b))
+    ring = [i * W for i in range(n)] + [(n - 1) * W + j for j in range(1, W)] + [i * W + W - 1 for i in range(n - 2, -1, -1)] + [j for j in range(W - 2, 0, -1)]
+    base = len(V)
+    for k in ring:
+        i, j = divmod(k, W)
+        V.append(skin(U[i], top(U[i]) + (low(U[i]) - top(U[i])) * j / (W - 1), 0.0006))
+    for q in range(len(ring)):
+        r = (q + 1) % len(ring)
+        F.append((ring[q], ring[r], base + r, base + q))
+    m.add(S.Chunk(np.array(V), F, 22, angle=60), bone="head")
+    m.add(S.pipe([skin(th, top(th) - 0.8, 0.0056) for th in U], 0.0017, 21, 5, len(U)), bone="head")      # ขอบบนทอง
+    for s in (-1, 1):      # รอยแสยะสองข้าง
+        m.add(S.pipe([skin(s * th, el, 0.0056) for th, el in ((5, -25), (16, -23.5), (30, -17), (44, -9), (55, -7))], (0.0012, 0.0021, 0.0004), 21, 5, 9), bone="head")
+        m.add(S.pipe([skin(s * th, el, 0.0056) for th, el in ((9, -33), (22, -31), (36, -24))], (0.0004, 0.0016, 0.0004), 21, 5, 6), bone="head")
 
 
 @acc("glasses")   # แว่นทรงเหลี่ยม
@@ -317,7 +357,7 @@ def _horn(m):
 
 @acc("flower")    # ดอกไม้ทัดหู (ดอกคิดเอง)
 def _flower(m):
-    c = np.array([0.088, -0.020, Z + 0.034])
+    c = np.array([0.099, -0.027, Z + 0.036])
     R = S.basis_from_dir((0.85, -0.45, 0.25))
     for i in range(6):
         a = 2 * math.pi * i / 6

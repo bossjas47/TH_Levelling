@@ -15,6 +15,8 @@ import type { Cast, Player } from './player.ts';
 import { Zone } from './zone.ts';
 
 const rnd = Math.random;
+/** ในลานประลอง ทหารเงาตีผู้เล่นคนอื่นแรงกว่าตัวคูณปกติเท่านี้ */
+const SHADE = 2.2;
 const rr = (a: number, b: number) => a + (b - a) * rnd();
 interface Shot { src: Npc; x: number; z: number; dx: number; dz: number; speed: number; range: number; r: number; amt: number; t0: number; seen: Set<number>; carry: boolean; kb: number }
 interface Field { id: number; own: Player; k: string; x: number; z: number; r: number; end: number; every: number; next: number; amt: number; heal: number; slow: number; deb?: DebuffId }
@@ -147,8 +149,8 @@ export abstract class Battle extends Zone {
         const who = e.who === 'team' ? this.allies(p, e.r ?? 15) : [p];
         for (const q of who) {
           if (!q.alive) continue;
-          if (e.id === 'barrier' || e.id === 'shield') { const v = q.d.hp * e.v * (e.who === 'team' ? p.d.heal : 1); if (v >= q.shield || now > q.shieldEnd) { q.shield = v; q.shieldEnd = now + e.sec * 1000; } }
-          else if (e.id === 'regen') q.buffs.set('regen', { v: p.d.atk * e.v * mul * p.d.heal * this.healCut() * 0.35, end: now + e.sec * 1000 });
+          if (e.id === 'barrier' || e.id === 'shield') { const v = q.d.hp * e.v * (e.who === 'team' ? p.d.heal : 1) * (this.kind === 'duel' && q !== p ? 0.5 : 1); if (v >= q.shield || now > q.shieldEnd) { q.shield = v; q.shieldEnd = now + e.sec * 1000; } }
+          else if (e.id === 'regen') q.buffs.set('regen', { v: p.d.atk * e.v * mul * p.d.heal * this.healCut(q !== p) * 0.35, end: now + e.sec * 1000 });
           else q.buffs.set(e.id, { v: e.v, end: now + e.sec * 1000 });
           this.bcast({ t: 'buf', id: q.id, b: e.id, s: e.sec });
         }
@@ -168,17 +170,19 @@ export abstract class Battle extends Zone {
       default:
     }
   }
-  private healCut() { return this.kind === 'duel' ? 0.12 : 1; }
+  /** ในลานประลองฟื้นเลือดได้น้อย และฟื้นให้เพื่อนได้น้อยกว่าฟื้นให้ตัวเอง */
+  private healCut(mate = false) { return this.kind !== 'duel' ? 1 : mate ? 0.03 : 0.085; }
   private allies(p: Player, r: number, fallen = false) {
     return this.live().filter((q) => !this.hostile(q.team, p.team) && (fallen || q.alive) && dist2(q.x, q.z, p.x, p.z) < r * r);
   }
   heal(q: Player, v: number, by: Player | null) {
     v *= this.cure;
     if (!q.alive) return;
-    const a = Math.min(q.d.hp - q.hp, v * this.healCut());
+    v *= this.healCut(!!by && by !== q);
+    const a = Math.min(q.d.hp - q.hp, v);
     q.hp += a;
     if (by) by.score.heal += a;
-    if (v > q.d.hp * 0.01) this.batch.push([q.id, Math.round(v * this.healCut()), D.heal, by?.id ?? 0]);
+    if (v > q.d.hp * (this.kind === 'duel' ? 0.002 : 0.01)) this.batch.push([q.id, Math.round(v), D.heal, by?.id ?? 0]);
   }
 
   protected hit(p: Player, m: Extract<Up, { t: 'hit' }>) {
@@ -245,7 +249,7 @@ export abstract class Battle extends Zone {
       if (vs && vs[0] === u.def.gate) v *= 1 + vs[1] / 100;
       const mk = u.deb.get('mark');
       if (mk && mk.end > now) v *= 1 + mk.v;
-      const g = clamp(c.a === 'ult' ? 0 : (u.tier === 0 ? 0.9 : 1.35), 0, Math.max(0, 9 - c.gain));
+      const g = clamp(c.a === 'ult' ? 0 : u.own ? 0.25 : u.tier === 0 ? 0.9 : 1.35, 0, Math.max(0, 9 - c.gain)); // ตีทหารเงาได้เกจน้อย ไม่งั้นท่าวงกว้างได้เปรียบเกินไปในลานประลอง
       c.gain += g; p.ult = Math.min(100, p.ult + g * d.ult);
       const from = H.s.k === 'point' ? { x: px, z: pz } : p;
       this.hurtNpc(u, v, { by: p, src: p.id, fl, st: H.st * d.stagger, kb: H.kb, up: H.up, pull: H.pull, from });
@@ -388,6 +392,7 @@ export abstract class Battle extends Zone {
   }
   revive(p: Player, f: number) {
     if (!p.down) return;
+    if (this.kind === 'duel') { if (!p.freeRise) return; p.freeRise = false; f = Math.min(f, 0.22); } // ลานประลอง: ปลุกได้คนละครั้งต่อยก
     p.down = false; p.hp = Math.round(p.d.hp * f); p.mv = 0; p.lastHurt = this.now;
     p.inv.push([this.now, this.now + 1800, false]);
     this.bcast({ t: 'wake', id: p.id, hp: p.hp });
@@ -411,7 +416,7 @@ export abstract class Battle extends Zone {
         if (p.zone !== this || !p.alive || !p.ready) return;
         const q = p.at(H);
         if (!test(q.x, q.z, p.r * 0.7)) return;
-        this.hurtPlayer(p, src.own ? amt * this.pvp * 4 : amt, src, H, 0, src.own);
+        this.hurtPlayer(p, src.own ? amt * this.pvp * SHADE : amt, src, H, 0, src.own);
         if (kb && p.alive && !p.invAt(H)) { const e = this.col.slide(p.x, p.z, yawTo(p.x - src.x, p.z - src.z), kb, p.r); this.bcast({ t: 'kb', id: p.id, x: r2(e.x), z: r2(e.z) }); }
       });
     }
@@ -502,7 +507,7 @@ export abstract class Battle extends Zone {
         if (dist2(qx + ux * t, qz + uz * t, x, z) > (s.r + u.r * 0.8) ** 2) return;
         s.seen.add(u.id); hit();
       };
-      for (const p of this.players.values()) if (p.ready && p.alive && this.hostile(s.src.team, p.team)) { const T = now - Math.min(250, p.owl) - 30, q = p.at(T); chk(p, T, q.x, q.z, () => { this.hurtPlayer(p, s.src.own ? s.amt * this.pvp * 4 : s.amt, s.src, T, 0, s.src.own); if (s.kb && p.alive && !p.invAt(T)) { const e = this.col.slide(p.x, p.z, yawTo(s.dx, s.dz), s.kb, p.r); this.bcast({ t: 'kb', id: p.id, x: r2(e.x), z: r2(e.z) }); } }); }
+      for (const p of this.players.values()) if (p.ready && p.alive && this.hostile(s.src.team, p.team)) { const T = now - Math.min(250, p.owl) - 30, q = p.at(T); chk(p, T, q.x, q.z, () => { this.hurtPlayer(p, s.src.own ? s.amt * this.pvp * SHADE : s.amt, s.src, T, 0, s.src.own); if (s.kb && p.alive && !p.invAt(T)) { const e = this.col.slide(p.x, p.z, yawTo(s.dx, s.dz), s.kb, p.r); this.bcast({ t: 'kb', id: p.id, x: r2(e.x), z: r2(e.z) }); } }); }
       for (const n of [...this.npcs.values()]) if (n.alive && n !== s.src && this.hostile(s.src.team, n.team)) chk(n, now, n.x, n.z, () => this.hurtNpc(n, s.src.own ? s.amt : s.amt * 0.75, { by: s.src.own, src: s.src.id, st: 6 }));
     }
     if (this.shots.length) this.shots = this.shots.filter((s) => ((now - 420 - s.t0) / 1000) * s.speed < s.range);

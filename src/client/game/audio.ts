@@ -22,6 +22,7 @@ export class Sound {
     this.levels(); this.timer = window.setInterval(() => this.seq(), 60); document.addEventListener('visibilitychange', () => { if (document.hidden) void c.suspend(); else void c.resume(); });
   }
   levels() { if (!this.ctx) return; const t = this.ctx.currentTime; this.out.gain.setTargetAtTime(this.vol.all, t, 0.05); this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.05); this.mus.gain.setTargetAtTime(this.vol.mus * 0.8, t, 0.2); }
+  get ids() { return Object.keys(FX); }
   stop() { clearInterval(this.timer); void this.ctx?.close(); this.ctx = null; }
 
   // ---------------------------------------------------------------- เสียงเอฟเฟกต์

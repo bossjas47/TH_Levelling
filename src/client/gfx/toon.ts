@@ -183,8 +183,8 @@ const FRAG_OUT = /* glsl */ `
     float lum = dot( outgoingLight, vec3( 0.3, 0.5, 0.2 ) );
     vec3 hide = vec3( 0.030, 0.022, 0.030 ) + FX_AURA * 0.05 * lum;
     float fres = pow( 1.0 - ndv, 2.2 );
-    vec3 sh = mix( hide, FX_AURA * 1.25 * breath, hole * 0.92 );
-    sh += FX_AURA * fres * 0.85;
+    vec3 sh = mix( hide, FX_AURA * 1.0 * breath, hole * 0.92 );
+    sh += FX_AURA * fres * 0.68;
     sh = mix( sh, FX_AURA * 1.7, glowSlot );
     outgoingLight = mix( outgoingLight, sh, FX_SHADOW );
   }

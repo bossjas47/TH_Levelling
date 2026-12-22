@@ -18,8 +18,18 @@ if (mode === '1v1') {
   const W = CL.map(() => CL.map(() => 0)); let n = 0, T = 0;
   for (let r = 0; r < reps; r++) for (let i = 0; i < 7; i++) for (let j = i + 1; j < 7; j++) { const o = bout(s, [s.bots[i]!, s.bots[j]!], 'team', [1, 2]); if (o.win === 1) W[i]![j]!++; else if (o.win === 2) W[j]![i]!++; n += o.rounds; T += o.fight; }
   console.log(`ยกละ ${(T / n).toFixed(1)} วิ`); CL.forEach((c, i) => console.log(CLASSES[c].name.padEnd(10), W[i]!.map((v, j) => (i === j ? ' -' : String(v).padStart(2))).join(' '), ` ชนะ ${W[i]!.reduce((a, b) => a + b, 0)}/${6 * reps}`));
+} else if (mode === 'ffa') {
+  const W = new Map<number, number>(); let T = 0;
+  for (let r = 0; r < reps; r++) { const o = bout(s, s.bots, 'ffa', [1, 2, 1, 2, 1, 2, 1]); W.set(o.win, (W.get(o.win) ?? 0) + 1); T += o.fight / o.rounds; }
+  console.log(`ยกละ ${(T / reps).toFixed(1)} วิ`, [...W].map(([k, v]) => `${CLASSES[CL[k - 1]!]?.name ?? 'เสมอ'} ${v}`).join(' · '));
 } else {
-  const W = new Map<number, number>(); let T = 0; for (let r = 0; r < reps; r++) { const o = bout(s, s.bots, mode === 'ffa' ? 'ffa' : 'team', [1, 2, 1, 2, 1, 2, 1]); W.set(o.win, (W.get(o.win) ?? 0) + 1); T += o.fight / o.rounds; }
-  console.log(`ยกละ ${(T / reps).toFixed(1)} วิ`, [...W].map(([k, v]) => `${mode === 'ffa' ? CLASSES[CL[k - 1]!]?.name ?? 'เสมอ' : `ฝั่ง ${k}`} ${v}`).join(' · '));
+  // สุ่มจับฝั่งทุกนัด 4 ต่อ 3 คน ดูว่าฝั่งที่คนน้อยกว่าสู้ได้ไหม และอาชีพไหนพาทีมชนะบ่อย
+  const big = [0, 0], win = CL.map(() => 0); let T = 0, n = 0;
+  for (let r = 0; r < reps; r++) {
+    const ix = CL.map((_, i) => i).sort(() => Math.random() - 0.5), side = CL.map((_, i) => (ix.indexOf(i) < 4 ? 1 : 2)), o = bout(s, s.bots, 'team', side);
+    if (o.win === 1) big[0]!++; else if (o.win === 2) big[1]!++;
+    side.forEach((v, i) => { if (v === o.win) win[i]!++; }); T += o.fight; n += o.rounds;
+  }
+  console.log(`ยกละ ${(T / n).toFixed(1)} วิ  4 คนชนะ ${big[0]}  3 คนชนะ ${big[1]}`, CL.map((c, i) => `${CLASSES[c].name} ${win[i]}`).join(' · '));
 }
 process.exit(0);
