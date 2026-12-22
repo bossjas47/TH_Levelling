@@ -1,0 +1,64 @@
+{
+ "height": 5.0,
+ "radius": 1.7,
+ "eye": 4.0,
+ "walkSpeed": 2.7,
+ "attacks": {
+  "trunk": {
+   "dur": 2.3,
+   "hit": [
+    1.18
+   ],
+   "shape": "slam",
+   "fwd": 4.4,
+   "range": 2.9
+  },
+  "tusk": {
+   "dur": 2.06,
+   "hit": [
+    1.05
+   ],
+   "shape": "arc",
+   "range": 5.4,
+   "arc": 150
+  },
+  "gust": {
+   "dur": 2.52,
+   "hit": [
+    1.22,
+    1.72
+   ],
+   "shape": "arc",
+   "range": 10.0,
+   "arc": 150
+  },
+  "dive": {
+   "dur": 2.8,
+   "hit": [
+    1.1
+   ],
+   "shape": "charge",
+   "range": 16.0,
+   "width": 3.4,
+   "time": 0.62
+  },
+  "featherrain": {
+   "dur": 2.44,
+   "hit": [
+    1.05
+   ],
+   "shape": "aoe",
+   "range": 13.0,
+   "count": 9,
+   "delay": 0.9
+  },
+  "thunder": {
+   "dur": 2.7,
+   "hit": [
+    1.47
+   ],
+   "shape": "circle",
+   "range": 9.0
+  }
+ }
+}

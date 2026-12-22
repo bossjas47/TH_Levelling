@@ -173,6 +173,18 @@ def land(sc, p, d, off=0.0):
     return tuple(p - d * off)
 
 
+def land_many(sc, P, Dn, off=0.0):
+    """land() ทีละหลายรังสีพร้อมกัน"""
+    P, Dn = np.asarray(P, float), np.asarray(Dn, float)
+    Dn = Dn / np.linalg.norm(Dn, axis=-1, keepdims=True)
+    for _ in range(40):
+        h = sc.dist(P.astype(F)).astype(float)
+        P = P + Dn * h[:, None] * 0.8
+        if np.abs(h).max() < 5e-4:
+            break
+    return P - Dn * (off if np.ndim(off) == 0 else np.asarray(off, float)[:, None])
+
+
 def tight(ch, eps=6e-5):
     """รวมจุดที่ซ้อนกันที่ปลายแหลมของ S.lathe / S.pipe (ไลบรารีทิ้งหน้าแบนไว้) ลดสามเหลี่ยมโดยรูปทรงเท่าเดิม"""
     if ch.n is not None:
@@ -219,6 +231,19 @@ def tight(ch, eps=6e-5):
     return S.Chunk(ch.v[used], faces, ch.slot, None, ch.angle, ch.c[used], w, fs)
 
 
+def lathe(*a, **k):
+    """S.lathe ที่หันหน้าออกเสมอ (โปรไฟล์ไล่ลงล่างแล้วไลบรารีกลับหน้าเข้าใน) และรวมจุดปลายแหลมให้แล้ว"""
+    c = tight(S.lathe(*a, **k))
+    o = c.v.mean(0)
+    vol = 0.0
+    for f in c.f:
+        for i in range(1, len(f) - 1):
+            vol += float(np.dot(c.v[f[0]] - o, np.cross(c.v[f[i]] - o, c.v[f[i + 1]] - o)))
+    if vol < 0:
+        c.f = [tuple(reversed(f)) for f in c.f]
+    return c
+
+
 def spike(p, back, up, w, l, h, slots=(21, 3)):
     """เกล็ดสันหลังทรงพีระมิดลู่หลัง 4 หน้า"""
     p, back, up = np.asarray(p, float), A._n(back), A._n(up)
@@ -259,8 +284,20 @@ def _yaw_of(D):
     return A._R((0, 0, 1), math.degrees(a))
 
 
+def _cr(a, b):
+    """ผลคูณไขว้แบบตรงไปตรงมา (np.cross ช้ากว่านี้หลายเท่ากับอาร์เรย์เล็ก ๆ)"""
+    o = np.empty(np.broadcast_shapes(a.shape, b.shape))
+    ax, ay, az, bx, by, bz = a[..., 0], a[..., 1], a[..., 2], b[..., 0], b[..., 1], b[..., 2]
+    o[..., 0], o[..., 1], o[..., 2] = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+    return o
+
+
+def _len(v):
+    return np.sqrt((v * v).sum(-1, keepdims=True))
+
+
 def _align_many(a, b):
-    v = np.cross(a, b)
+    v = _cr(a, b)
     c = np.maximum((a * b).sum(-1), -0.98)
     K = np.zeros((len(a), 3, 3))
     K[:, 0, 1], K[:, 0, 2], K[:, 1, 2] = -v[:, 2], v[:, 1], -v[:, 0]
@@ -269,10 +306,10 @@ def _align_many(a, b):
 
 
 def _ortho(R):
-    x = R[..., 0] / np.maximum(np.linalg.norm(R[..., 0], axis=-1, keepdims=True), 1e-9)
+    x = R[..., 0] / np.maximum(_len(R[..., 0]), 1e-9)
     y = R[..., 1] - x * (x * R[..., 1]).sum(-1, keepdims=True)
-    y = y / np.maximum(np.linalg.norm(y, axis=-1, keepdims=True), 1e-9)
-    return np.stack([x, y, np.cross(x, y)], -1)
+    y = y / np.maximum(_len(y), 1e-9)
+    return np.stack([x, y, _cr(x, y)], -1)
 
 
 class Flow:
@@ -283,6 +320,8 @@ class Flow:
         self.dyn, self.caps, self.links, self.over = [], [], [], {}
         self.wind, self.gust, self.calm, self.limp, self._loop, self._lev = (0, 0, 0), None, 1.0, None, False, None
         self.floor = 0.03
+        self.rested = {}
+        self.sub, self.cyc = 5, 5                                     # ก้าวย่อยต่อเฟรม / รอบอุ่นเครื่องของคลิปวน
         ok, left = [], list(self.rig.bones)
         while left:
             n = next(x for x in left if self.rig.bones[x][0] is None or self.rig.bones[x][0] in ok)
@@ -290,17 +329,19 @@ class Flow:
             left.remove(n)
         self.topo = ok
 
-    def hang(self, bones, stiff=20.0, hang=20.0, damp=5.0, drift=0.12, phase=0.0, rad=0.03, limit=60.0):
+    def hang(self, bones, stiff=20.0, hang=20.0, damp=5.0, drift=0.12, phase=0.0, rad=0.03, limit=60.0, ground=None, hit=None, ref=None):
         """bones = สายกระดูกจากโคนไปปลาย  stiff ดึงกลับรูปเดิมเทียบกระดูกแม่ / hang ห้อยตามแรงโน้มถ่วง / damp หนืด / drift ไหลเอื่อย
-        limit = องศาที่งอได้มากสุดเทียบกระดูกแม่  (ทุกค่าใส่ค่าเดียวหรือ (โคน, ปลาย))"""
-        self.dyn.append(dict(bones=list(bones), stiff=stiff, hang=hang, damp=damp, drift=drift, phase=phase, rad=rad, limit=limit))
+        limit = องศาที่งอได้มากสุดเทียบกระดูกแม่  (ทุกค่าใส่ค่าเดียวหรือ (โคน, ปลาย))
+        ground = ระยะลอยจากพื้นของแกนกระดูก (รัศมีหาง)  hit = กลุ่มแคปซูลที่ชน เช่น ("leg",)  None = ทุกอัน
+        ref = วัดทิศพักเทียบกระดูกนี้แทนกระดูกแม่ (โคมห้อยใต้แขนที่ชูขึ้นเหนือหัว)"""
+        self.dyn.append(dict(bones=list(bones), stiff=stiff, hang=hang, damp=damp, drift=drift, phase=phase, rad=rad, limit=limit, ground=ground, hit=hit, ref=ref))
         self._lev = None
         return self
 
-    def solid(self, a, b, r, pa=None, pb=None):
+    def solid(self, a, b, r, pa=None, pb=None, tag=""):
         """แคปซูลกันทะลุ: จากหัวกระดูก a ถึงหัวกระดูก b (หรือจุดพัก pa/pb ที่ติดกับกระดูกนั้น)"""
         rg = self.rig
-        self.caps.append((a, np.asarray(pa if pa is not None else rg.head(a), float) - rg.head(a), b, np.asarray(pb if pb is not None else rg.head(b), float) - rg.head(b), r))
+        self.caps.append((a, np.asarray(pa if pa is not None else rg.head(a), float) - rg.head(a), b, np.asarray(pb if pb is not None else rg.head(b), float) - rg.head(b), r, tag))
         return self
 
     def tie(self, ca, cb, slack=1.12):
@@ -343,12 +384,12 @@ class Flow:
                 g = lambda v: v if not hasattr(v, "__len__") else v[0] + (v[1] - v[0]) * l / max(1, k - 1)
                 p = rg.bones[n][0]
                 d = rg.tail(n) - rg.head(n)
-                lev[l].append((ci, n, p, rg.head(n) - rg.head(p), A._n(d), float(np.linalg.norm(d)), g(ch["stiff"]), g(ch["hang"]), g(ch["damp"]), g(ch["drift"]), ch["phase"], g(ch["rad"]), math.radians(g(ch["limit"]))))
+                lev[l].append((ci, n, p, rg.head(n) - rg.head(p), A._n(d), float(np.linalg.norm(d)), g(ch["stiff"]), g(ch["hang"]), g(ch["damp"]), g(ch["drift"]), ch["phase"], g(ch["rad"]), math.radians(g(ch["limit"])), g(ch["ground"]) if ch.get("ground") is not None else g(ch["rad"]) * 0.5, [1.0 if ch.get("hit") is None or c[5] in ch["hit"] else 0.0 for c in self.caps], ch.get("ref") or p))
         out = []
         for l, it in enumerate(lev):
             col = lambda i: np.array([x[i] for x in it], float)
             o = dict(ci=[x[0] for x in it], n=[x[1] for x in it], p=[x[2] for x in it], off=np.array([x[3] for x in it]), d0=np.array([x[4] for x in it]), L=col(5)[:, None],
-                     ka=col(6)[:, None], kb=col(7)[:, None], c=col(8)[:, None], amp=col(9), ph=col(10), rad=col(11), lim=col(12))
+                     ka=col(6)[:, None], kb=col(7)[:, None], c=col(8)[:, None], amp=col(9), ph=col(10), rad=col(11), lim=col(12), gr=col(13), hit=np.array([x[14] for x in it], float).reshape(len(it), -1), q=[x[15] for x in it])
             if l:
                 pc = lev[l - 1]
                 o["par"] = np.array([[x[0] for x in pc].index(ci) for ci in o["ci"]])
@@ -362,30 +403,38 @@ class Flow:
             out.append(o)
         self._lev = out
 
-    def _run(self, G, loop, sub=5):
+    def _run(self, G, loop):
         if self._lev is None:
             self._prep()
-        LV = self._lev
+        LV, sub = self._lev, self.sub
         nf = len(G)
         dt = 1.0 / (A.FPS * sub)
-        cyc = 5 if loop else 0
+        cyc = self.cyc if loop else 0
         seq = (list(range(nf - 1)) * cyc + [nf - 1]) if loop else ([0] * 40 + list(range(nf)))
         roots = LV[0]
         base0 = np.array([[P[n] for n in roots["n"]] for D, P in G])
-        Dpar0 = np.array([[D[p] for p in roots["p"]] for D, P in G])
+        Dpar0 = np.array([[D[p] for p in roots["q"]] for D, P in G])
         Y = np.array([_yaw_of(D[self.topo[1] if len(self.topo) > 1 else self.topo[0]]) for D, P in G])
         cap = None
         if self.caps:
-            cap = (np.array([[P[a] + D[a] @ oa for a, oa, b, ob, r in self.caps] for D, P in G]),
-                   np.array([[P[b] + D[b] @ ob for a, oa, b, ob, r in self.caps] for D, P in G]), np.array([c[4] for c in self.caps]))
+            cap = (np.array([[P[a] + D[a] @ oa for a, oa, b, ob, r, _ in self.caps] for D, P in G]),
+                   np.array([[P[b] + D[b] @ ob for a, oa, b, ob, r, _ in self.caps] for D, P in G]), np.array([c[4] for c in self.caps]))
         dur = (nf - 1) / A.FPS
         turns = max(1, round(dur / 2.2))
         keyed = [np.array([[D[p].T @ D[n] for n, p in zip(o["n"], o["p"])] for D, P in G]) for o in LV]        # ท่าที่คีย์ไว้ของกระดูกในสาย (หางฟาด ฯลฯ)
         still = [float(np.abs(k - np.eye(3)).max()) < 1e-6 for k in keyed]
         X, V, rec = [None] * len(LV), [None] * len(LV), []
+        still0 = None
+        if not loop and not self.gust and not self.limp:               # ท่าเริ่มเหมือนคลิปก่อน: ใช้สภาพที่นิ่งแล้วต่อได้เลย
+            still0 = (base0[0].round(4).tobytes(), Dpar0[0].round(4).tobytes(), tuple(self.wind), self.floor, *(k[0].round(4).tobytes() for k in keyed))
+            if still0 in self.rested:
+                X, V = ([v.copy() for v in w] for w in self.rested[still0])
+                seq, still0 = list(range(nf)), None
         Dd = [None] * len(LV)
         steps = len(seq)
         for i in range(steps):
+            if still0 is not None and i == 40:
+                self.rested[still0] = ([v.copy() for v in X], [v.copy() for v in V])
             a = seq[max(i - 1, 0)]
             b = seq[i]
             if loop and i and b == 0 and a == nf - 2:
@@ -393,7 +442,7 @@ class Flow:
             for s in range(sub):
                 t = (s + 1) / sub
                 f = a + (b - a) * t
-                ph = 2 * math.pi * (turns * f / max(nf - 1, 1) if loop else f / A.FPS / 2.2 + (i < 40) * (i - 40) / A.FPS / 2.2)
+                ph = 2 * math.pi * (turns * f / max(nf - 1, 1) if loop else f / A.FPS / 2.2 + (i < steps - nf) * (i - 40) / A.FPS / 2.2)
                 bs = base0[a] * (1 - t) + base0[b] * t
                 Dp = _ortho(Dpar0[a] * (1 - t) + Dpar0[b] * t)
                 y = _ortho(Y[a] * (1 - t) + Y[b] * t)
@@ -433,18 +482,19 @@ class Flow:
                         u = np.clip(((xn[:, None] - ca[None]) * ab[None]).sum(-1) / np.maximum((ab * ab).sum(-1), 1e-9)[None], 0, 1)
                         d = xn[:, None] - (ca[None] + ab[None] * u[..., None])
                         g = np.linalg.norm(d, axis=-1)
-                        pen = np.maximum(cap[2][None] + o["rad"][:, None] - g, 0)
+                        pen = np.maximum(cap[2][None] + o["rad"][:, None] - g, 0) * o["hit"]
                         xn = xn + (d / np.maximum(g, 1e-6)[..., None] * pen[..., None]).sum(1)
                     if self.floor is not None:
-                        xn[:, 2] = np.maximum(xn[:, 2], self.floor + o["rad"] * 0.5)
+                        xn[:, 2] = np.maximum(xn[:, 2], self.floor + o["gr"])
                     dn = xn - bs
-                    dn = dn / np.maximum(np.linalg.norm(dn, axis=-1, keepdims=True), 1e-9)
+                    dn = dn / np.maximum(_len(dn), 1e-9)
                     ca_ = (dn * dA).sum(-1)
-                    bad = ca_ < np.cos(o["lim"])
+                    lim = np.minimum(o["lim"] * (2.2 - 1.2 * km), 2.1) if km < 1 else o["lim"]        # หมดแรงแล้วพับได้มากขึ้น
+                    bad = ca_ < np.cos(lim)
                     if bad.any():                            # งอเกินข้อ: ดึงกลับมาที่ขอบกรวย
                         q = dn - dA * ca_[:, None]
-                        q = q / np.maximum(np.linalg.norm(q, axis=-1, keepdims=True), 1e-9)
-                        dn = np.where(bad[:, None], dA * np.cos(o["lim"])[:, None] + q * np.sin(o["lim"])[:, None], dn)
+                        q = q / np.maximum(_len(q), 1e-9)
+                        dn = np.where(bad[:, None], dA * np.cos(lim)[:, None] + q * np.sin(lim)[:, None], dn)
                     xn = bs + o["L"] * dn
                     V[l] = np.clip((xn - x) / dt, -30, 30)
                     X[l] = xn
@@ -621,10 +671,10 @@ def weapon():
     out = [S.slab(o, 0.050, 21, "yz", 0.018, (0, 0, z0), edge=3),
            S.slab([(-0.026, 0.10), (0.0, 0.02), (0.026, 0.12), (0.012, 0.54), (0.0, 0.84), (-0.014, 0.52)], 0.064, 24, "yz", 0.008, (0, 0, z0)),
            S.pipe([(0, 0, -1.20), (0, 0, z0 + 0.02)], 0.030, 6, 6),
-           S.lathe([(0.032, -0.10), (0.064, -0.05), (0.070, 0.02), (0.044, 0.09)], 20, 7, (0, 0, z0 - 0.02), fslots=[3, 20, 3]),
-           S.lathe([(0.030, -0.02), (0.050, 0.0), (0.030, 0.02)], 3, 6, (0, 0, 0.62)),
-           S.lathe([(0.030, -0.02), (0.050, 0.0), (0.030, 0.02)], 3, 6, (0, 0, -0.42)),
-           S.lathe([(0.030, 0.06), (0.054, 0.0), (0.0, -0.26)], 21, 6, (0, 0, -1.22))]
+           lathe([(0.032, -0.10), (0.064, -0.05), (0.070, 0.02), (0.044, 0.09)], 20, 7, (0, 0, z0 - 0.02), fslots=[3, 20, 3]),
+           lathe([(0.030, -0.02), (0.050, 0.0), (0.030, 0.02)], 3, 6, (0, 0, 0.62)),
+           lathe([(0.030, -0.02), (0.050, 0.0), (0.030, 0.02)], 3, 6, (0, 0, -0.42)),
+           lathe([(0.030, 0.06), (0.054, 0.0), (0.0, -0.26)], 21, 6, (0, 0, -1.22))]
     out.append(S.slab([(0.0, -0.09), (0.080, -0.060), (0.150, 0.020), (0.195, 0.150), (0.105, 0.030), (0.0, 0.0), (-0.105, 0.030), (-0.195, 0.150), (-0.150, 0.020), (-0.080, -0.060)], 0.040, 21, "yz", 0.010, (0, 0, -1.26), edge=3))   # สมอเล็กท้ายด้าม
     return out
 
@@ -694,9 +744,9 @@ def build_mesh():
     add("glow", S.slab([(-0.075, -0.024), (-0.020, 0.008), (0.060, 0.030), (0.045, 0.004), (-0.010, -0.018)], 0.05, 24, "yz").xform(S.rot_xyz((4, 0, -30)), (0.094, -0.212, z + 0.246)), bone="head", mir=True)
     for a, l, w in ((12, 0.080, 0.017), (33, 0.165, 0.022), (58, 0.090, 0.017), (80, 0.115, 0.018)):       # เขี้ยวบน
         t = math.radians(a)
-        add("fang", S.lathe([(w, 0.02), (0.0, -l)], 4, 5, (0.106 * math.sin(t), -0.150 - 0.225 * math.cos(t), z + 0.182 + 0.012 * math.cos(t)), axis=(-0.10 * math.sin(t), 0.12, 1)), bone="head", mir=True)
+        add("fang", lathe([(w, 0.02), (0.0, -l)], 4, 5, (0.106 * math.sin(t), -0.150 - 0.225 * math.cos(t), z + 0.182 + 0.012 * math.cos(t)), axis=(-0.10 * math.sin(t), 0.12, 1)), bone="head", mir=True)
     add("fang", S.pipe([(0.092, -0.190, z + 0.010), (0.142, -0.262, z + 0.100), (0.132, -0.250, z + 0.262)], (0.028, 0.022, 0.002), 4, 5, 4), bone="head", mir=True)
-    add("fang", S.lathe([(0.015, -0.01), (0.0, 0.085)], 4, 5, (0.036, -0.292, z + 0.030)), bone="head", mir=True)
+    add("fang", lathe([(0.015, -0.01), (0.0, 0.085)], 4, 5, (0.036, -0.292, z + 0.030)), bone="head", mir=True)
     base = [(0.142, -0.02, z + 0.245), (0.158, 0.03, z + 0.165), (0.152, 0.03, z + 0.085), (0.132, 0.00, z + 0.000)]
     tip = [(0.225, 0.30, z + 0.400), (0.300, 0.37, z + 0.205), (0.265, 0.30, z + 0.010), (0.175, 0.14, z - 0.090)]
     add("gill", fin([[b, tuple((np.array(b) + t) / 2 + (0.03, 0, 0.0)), t] for b, t in zip(base, tip)], 5, 0.022, 0.42, 3, root=0.6), bone="head", mir=True)
@@ -751,7 +801,7 @@ def build_mesh():
         clay("hand", ha, 175, field=False)
     # ---- เข็มขัด เกล็ดคลุมต้นขา ชายผ้าหน้า
     add("belt", S.loft([dict(c=(0, 0, 1.515), r=(0.262, 0.205)), dict(c=(0, 0, 1.555), r=(0.276, 0.220)), dict(c=(0, 0, 1.590), r=(0.250, 0.194))], 3, 14), bone="hips")
-    add("belt", S.lathe([(0.090, -0.02), (0.084, 0.025), (0.050, 0.036), (0.0, 0.046)], 20, 9, (0, -0.215, 1.555), axis=(0, -1, 0.1), fslots=[3, 20, 24]), bone="hips")
+    add("belt", lathe([(0.090, -0.02), (0.084, 0.025), (0.050, 0.036), (0.0, 0.046)], 20, 9, (0, -0.215, 1.555), axis=(0, -1, 0.1), fslots=[3, 20, 24]), bone="hips")
     rows = [(dict(c=(0.150, 0.0, 1.560), r=(0.130, 0.190)), dict(c=(0.158, 0, 1.385), r=(0.180, 0.222))), (dict(c=(0.158, 0, 1.45), r=(0.155, 0.200)), dict(c=(0.166, 0, 1.225), r=(0.202, 0.240))),
             (dict(c=(0.166, 0, 1.29), r=(0.178, 0.218)), dict(c=(0.172, 0, 1.055), r=(0.222, 0.256)))]
     bn = [({"hips": 0.85, "thigh.L": 0.15}, {"hips": 0.6, "thigh.L": 0.4}), ({"hips": 0.6, "thigh.L": 0.4}, {"hips": 0.35, "thigh.L": 0.65}), ({"hips": 0.35, "thigh.L": 0.65}, {"hips": 0.15, "thigh.L": 0.85})]
@@ -773,7 +823,7 @@ def build_mesh():
     bo.cut(S.halfspace((0, 0, 0), (0, 0, 1)), 0.004)
     clay("boot", bo, 160, field=False)
     for dx, l in ((-0.052, 0.10), (0.004, 0.13), (0.058, 0.09)):
-        add("boot", S.lathe([(0.030, 0.0), (0.024, l * 0.6), (0.0, l + 0.03)], 7, 5, (0.158 + dx, -0.265, 0.040), axis=(dx * 1.5, -1, -0.10)), bone="foot.L", mir=True)
+        add("boot", lathe([(0.030, 0.0), (0.024, l * 0.6), (0.0, l + 0.03)], 7, 5, (0.158 + dx, -0.265, 0.040), axis=(dx * 1.5, -1, -0.10)), bone="foot.L", mir=True)
     # ---- ผ้าคลุมหางปลากัด + สันเกล็ดกลางหลัง + จุดเรืองปลายก้าน
     ln = [1.55, 1.88, 1.72, 2.02, 1.88, 2.04, 1.74, 1.98, 1.42]
     cape = lambda u, l, v: (u * (0.34 + 0.66 * v ** 1.15), 0.195 + 0.055 * (1 - u * u) + 0.60 * v - 0.14 * abs(u) * v + 0.05 * math.sin(math.pi * v), 2.165 - l * v)
@@ -783,7 +833,7 @@ def build_mesh():
     for i, l in enumerate(ln):
         u, v = i / 4 - 1, 0.86
         p, q = np.array(cape(u, l, v)), np.array(cape(u, l, v + 0.05))
-        ch = S.lathe([(0.0, -0.055), (0.020, 0.0), (0.0, 0.055)], 24, 4, tuple(p + (0, 0.012, 0)), axis=tuple(q - p))
+        ch = lathe([(0.0, -0.055), (0.020, 0.0), (0.0, 0.055)], 24, 4, tuple(p + (0, 0.012, 0)), axis=tuple(q - p))
         w = {b_: float(np.asarray(a_).reshape(-1)[0]) for b_, a_ in ww(np.array([(u + 1) / 2]), np.array([v])).items()}
         add("glow", ch, bone={b_: a_ for b_, a_ in w.items() if a_ > 0.01})
     for i in range(7):                                        # สันเกล็ดกลางผ้าคลุม: ว่าวนูนสี่หน้า
@@ -801,7 +851,7 @@ def build_mesh():
             fc = [f[::-1] for f in fc]
         add("scute", S.Chunk(V, fc, 3, None, 10, fslot=[21, 3, 3, 21]), bone={b_: a_ for b_, a_ in w.items() if a_ > 0.01})
     for sx in (-1, 1):
-        add("belt", S.lathe([(0.066, -0.02), (0.058, 0.022), (0.0, 0.040)], 3, 8, (0.250 * sx, 0.220, 2.160), axis=(0.30 * sx, 0.85, 0.45), fslots=[3, 24]), bone="chest")
+        add("belt", lathe([(0.066, -0.02), (0.058, 0.022), (0.0, 0.040)], 3, 8, (0.250 * sx, 0.220, 2.160), axis=(0.30 * sx, 0.85, 0.45), fslots=[3, 24]), bone="chest")
     # ---- ทวน
     for c in weapon():
         add("lance", HU.hold(c, BONES, ".R"), bone="grip.R")

@@ -1,0 +1,48 @@
+{
+ "height": 2.4,
+ "radius": 0.72,
+ "eye": 1.85,
+ "walkSpeed": 6.6,
+ "mount": {
+  "seat": [
+   0.0,
+   0.05,
+   1.5
+  ],
+  "back": [
+   -0.28,
+   0.4
+  ]
+ },
+ "attacks": {
+  "attack1": {
+   "dur": 1.62,
+   "hit": [
+    0.73,
+    0.9
+   ],
+   "shape": "slam",
+   "fwd": 1.5,
+   "range": 1.9
+  },
+  "attack2": {
+   "dur": 2.02,
+   "hit": [
+    0.74
+   ],
+   "shape": "charge",
+   "range": 11.0,
+   "width": 1.5,
+   "time": 0.66
+  },
+  "attack3": {
+   "dur": 1.62,
+   "hit": [
+    0.93
+   ],
+   "shape": "line",
+   "range": 11.0,
+   "width": 1.2
+  }
+ }
+}
