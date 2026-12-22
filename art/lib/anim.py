@@ -113,6 +113,7 @@ class Humanoid:
         self.actions = []
         self.parent = {n: b[0] for n, b in rig.bones.items()}
         self.order = list(rig.bones)
+        self.slide = [n for n in rig.bones if n.startswith("prop.")]
 
     # ---- แก้ท่า 1 เฟรม -> หมุนเพิ่ม (armature space) ต่อกระดูก
     def solve(self, c, fk=None):
@@ -195,6 +196,9 @@ class Humanoid:
                 B = B @ _R((1, 0, 0), fk[n][0]) @ _R((0, 1, 0), fk[n][1]) @ _R((0, 0, 1), fk[n][2])
             out[n] = B
         loc = rg.rest["hips"].T @ (hp - hips0)
+        mv = {k[4:]: np.asarray(v, float) for k, v in fk.items() if k.startswith("loc:")} if fk else None
+        if self.slide:                         # กระดูกที่เลื่อนได้ (สายธนู ฯลฯ): fk "loc:ชื่อ" = เมตรตามแกนของกระดูกนั้น
+            loc = {"hips": loc, **{n: (mv or {}).get(n, np.zeros(3)) for n in self.slide}}
         return out, loc
 
     def _limb(self, n, d, hinge):

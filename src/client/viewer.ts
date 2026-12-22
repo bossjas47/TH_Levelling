@@ -6,8 +6,10 @@ import { loadModel, setModelBase, statics } from './gfx/assets.ts';
 import { Crowd, CrowdModel } from './gfx/crowd.ts';
 import { applyMood, makeLights } from './gfx/mood.ts';
 import { outlineMaterial, toonMaterial, toonShared } from './gfx/toon.ts';
+import { Avatar, loadKit } from './gfx/avatar.ts';
+import { DEFAULT_LOOK, type Look } from '../shared/data/look.ts';
 
-interface Cell { m?: string; c?: string; t?: number; yaw?: number; pitch?: number; s?: number; zoom?: number; y?: number; d?: number; hide?: string; only?: string }
+interface Cell { m?: string; c?: string; t?: number; yaw?: number; pitch?: number; s?: number; zoom?: number; y?: number; d?: number; hide?: string; only?: string; look?: Partial<Look>; ex?: number }
 
 const q = new URLSearchParams(location.search);
 if (q.get('base')) setModelBase(q.get('base')!);
@@ -26,7 +28,8 @@ async function main() {
   const info: string[] = [];
   const scenes = new Map<string, Awaited<ReturnType<typeof setup>>>();
 
-  async function setup(name: string, only?: string) {
+  async function setup(name: string, only?: string, look?: Partial<Look>) {
+    if (name.startsWith('player:')) return setupPlayer(name.slice(7), look);
     const scene = new THREE.Scene();
     const mood = applyMood(q.get('mood') ?? 'studio', makeLights(scene), scene);
     scene.fog = null;
@@ -75,14 +78,38 @@ async function main() {
     const floor = new THREE.Mesh(new THREE.CircleGeometry(Math.max(rad * 1.15, 0.5), 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: floorC }));
     floor.position.y = Math.min(box.min.y, 0) - 0.002;
     scene.add(floor);
-    return { scene, crowd, box, size, rad, stat };
+    return { scene, crowd, box, size, rad, stat, av: null as Avatar | null };
+  }
+
+  async function setupPlayer(cls: string, look?: Partial<Look>) {
+    const scene = new THREE.Scene();
+    const mood = applyMood(q.get('mood') ?? 'studio', makeLights(scene), scene);
+    scene.fog = null;
+    scene.background = new THREE.Color(mood.low).lerp(new THREE.Color(0x8890b0), 0.18);
+    const kit = await loadKit(cls);
+    const av = new Avatar(kit, { ...DEFAULT_LOOK, ...JSON.parse(q.get('look') ?? '{}'), ...look }, { face: 1024 });
+    scene.add(av.group);
+    let tris = 0;
+    av.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !((m.material as THREE.Material).side === THREE.BackSide)) tris += m.geometry.index!.count / 3; });
+    info.push(`player:${cls}: ${tris} tris ${kit.order.length} กระดูก คลิป ${[...kit.clips.values()].map((c) => `${c.name}(${c.duration.toFixed(2)}s)`).join(' ')}`);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(0.9, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: (scene.background as THREE.Color).clone().multiplyScalar(0.55) }));
+    floor.position.y = -0.002;
+    scene.add(floor);
+    const box = new THREE.Box3(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1.86, 0.5));
+    const size = new THREE.Vector3(); box.getSize(size);
+    return { scene, crowd: null as Crowd | null, box, size, rad: 0.5, stat: new THREE.Group(), av: av as Avatar | null };
   }
 
   const first = q.get('m') ?? 'slime';
   const cam = new THREE.PerspectiveCamera(30, cw / chh, 0.05, 3000);
   const draw = (cell: Cell, i: number, st: Awaited<ReturnType<typeof setup>>) => {
     const { crowd, box, size, scene } = st;
-    if (crowd) {
+    if (st.av) {
+      st.av.pose(cell.c ?? 'idle', cell.t ?? 0);
+      st.av.fx.uShadow.value = cell.s ?? 0;
+      st.av.express(cell.ex ?? 0, 99);
+      st.av.group.updateMatrixWorld(true);
+    } else if (crowd) {
       const u = crowd.units[0]!;
       u.clip = cell.c && crowd.model.clips.has(cell.c) ? cell.c : [...crowd.model.clips.keys()].includes('idle') ? 'idle' : [...crowd.model.clips.keys()][0]!;
       u.loop = false; u.blend = 1; u.time = cell.t ?? 0; u.shadow = cell.s ?? 0; u.dissolve = cell.d ?? 0;
@@ -102,8 +129,8 @@ async function main() {
     r.setViewport(x, y, cw, chh); r.setScissor(x, y, cw, chh);
     r.render(scene, cam);
   };
-  const key = (c: Cell) => `${c.m ?? first}|${c.only ?? q.get('only') ?? ''}`;
-  for (const c of cells) if (!scenes.has(key(c))) scenes.set(key(c), await setup(c.m ?? first, c.only ?? q.get('only') ?? undefined));
+  const key = (c: Cell) => `${c.m ?? first}|${c.only ?? q.get('only') ?? ''}|${JSON.stringify(c.look ?? '')}`;
+  for (const c of cells) if (!scenes.has(key(c))) scenes.set(key(c), await setup(c.m ?? first, c.only ?? q.get('only') ?? undefined, c.look));
   if (live) {
     const st = [...scenes.values()][0]!;
     const ctl = new OrbitControls(cam, r.domElement);

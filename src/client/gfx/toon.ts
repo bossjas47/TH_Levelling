@@ -52,6 +52,9 @@ vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
 const FRAG_HEAD = /* glsl */ `
 uniform float uTime; uniform vec3 uRim; uniform sampler2D uPierce; uniform float uGlowGain; uniform vec3 uGlossTint;
 varying vec3 vRest; varying vec3 vRestN;
+#ifdef FACE
+  uniform float uUnlit;
+#endif
 #ifdef CROWD
   varying vec4 vFx; varying vec3 vAura; varying float vScale;
   #define FX_FLASH vFx.x
@@ -96,7 +99,7 @@ const FRAG_OUT = /* glsl */ `
   float back = smoothstep( -0.35, 0.55, dot( normal, normalize( vec3( 0.55, 0.62, -0.55 ) ) ) );
   float rim = 1.0 - smoothstep( 0.34 - rw, 0.34 + rw, ndv + ( 1.0 - back ) * 0.30 );
   float glowSlot = 0.0;
-  #ifdef USE_MAP
+  #if defined( USE_MAP ) && !defined( FACE )
     float sid = vMapUv.x * ${SLOTS.toFixed(1)};
     glowSlot = step( ${GLOW0.toFixed(1)}, sid );
     float gloss = step( ${GLOSS0.toFixed(1)}, sid ) * ( 1.0 - glowSlot );
@@ -106,6 +109,10 @@ const FRAG_OUT = /* glsl */ `
       float spot = smoothstep( 0.90, 0.93, dot( Rv, normalize( vec3( -0.45, 0.75, 0.48 ) ) ) );
       outgoingLight += ( band * 0.28 + spot * 0.75 ) * ( 0.25 + diffuseColor.rgb ) * uGlossTint;
     }
+  #endif
+  #ifdef FACE
+    outgoingLight = mix( outgoingLight, diffuseColor.rgb * 1.15, uUnlit );
+    rim = 0.0;
   #endif
   outgoingLight += uRim * rim * ( 0.34 + 0.9 * diffuseColor.rgb );
   outgoingLight = mix( outgoingLight, diffuseColor.rgb * uGlowGain, glowSlot );
@@ -133,6 +140,7 @@ export interface ToonOpts {
   crowd?: { tex: { value: THREE.Texture | null }; bones: number };
   side?: THREE.Side;
   transparent?: boolean;
+  /** แผ่นหน้า: ไม่มีช่องสี และสว่างกว่าแสงจริงเล็กน้อยให้ตาอ่านออกในที่มืด */ face?: boolean;
 }
 
 /** ส่วนแก้ vertex shader สำหรับฝูง: อ่านเมทริกซ์กระดูกจากเท็กซ์เจอร์ตามเฟรมของแต่ละตัว */
@@ -164,9 +172,13 @@ export function toonMaterial(o: ToonOpts = {}): THREE.MeshToonMaterial {
   const fx = o.fx ?? fxUniforms();
   m.userData.fx = fx;
   const crowd = o.crowd;
+  const unlit = { value: 0.3 };
+  m.userData.unlit = unlit;
   if (crowd) m.defines = { ...(m.defines ?? {}), CROWD: '' };
+  if (o.face) m.defines = { ...(m.defines ?? {}), FACE: '' };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, toonShared, fx);
+    if (o.face) s.uniforms.uUnlit = unlit;
     if (crowd) {
       s.uniforms.uBones = crowd.tex;
       s.uniforms.uBoneCount = { value: crowd.bones };
@@ -181,7 +193,7 @@ export function toonMaterial(o: ToonOpts = {}): THREE.MeshToonMaterial {
       .replace('#include <map_fragment>', `${FRAG_DISSOLVE}\n#include <map_fragment>`)
       .replace('#include <opaque_fragment>', FRAG_OUT);
   };
-  m.customProgramCacheKey = () => `toon${crowd ? 'C' : ''}`;
+  m.customProgramCacheKey = () => `toon${crowd ? 'C' : ''}${o.face ? 'F' : ''}`;
   return m;
 }
 
