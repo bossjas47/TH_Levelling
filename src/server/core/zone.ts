@@ -19,7 +19,7 @@ export abstract class Zone {
   /** บอกเครื่องผู้เล่นให้สร้างฉากนี้ (ใช้ทั้งตอนเข้าและตอนต่อใหม่) */
   abstract sendZone(p: Player): void;
   /** เครื่องผู้เล่นสร้างฉากเสร็จ */
-  onReady(p: Player) { p.ready = true; p.lastSeen = this.now; }
+  onReady(p: Player) { p.ready = true; p.lastSeen = this.now; p.lastV = ''; }
   leave(p: Player) { this.players.delete(p.id); p.zone = null; p.ready = false; }
   on(_p: Player, _m: Up) {}
   abstract step(dt: number): void;

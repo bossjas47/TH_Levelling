@@ -142,18 +142,24 @@ export class Hud {
   }
   /** ลูกศรนำทางไปจุดหมายของภารกิจ */
   private way() {
-    const g = this.g, me = g.me!, w = this.goal(); css(this.guide, 'display', w ? '' : 'none'); if (!w) return; const d = Math.hypot(w.x - me.x, w.z - me.z); if (d < (g.hub ? 6 : 3)) { css(this.guide, 'display', 'none'); return; }
-    const y = g.stage.yAt(w.x, w.z) + 2.6, p = this.proj(w.x, y, w.z), W = g.view.w, H = g.view.h; let x = 0, Y = 0, a = Math.PI * 1.5; if (p && p[0] > 60 && p[0] < W - 60 && p[1] > 60 && p[1] < H - 160) { x = p[0]; Y = p[1] - 20; }
-    else { const t = angDiff(Math.atan2(w.x - me.x, w.z - me.z), g.cam.yaw), rx = Math.min(W * 0.36, 460), ry = Math.min(H * 0.3, 260); x = W / 2 - Math.sin(t) * rx; Y = H * 0.44 - Math.cos(t) * ry; a = Math.atan2(-Math.cos(t), -Math.sin(t)) + Math.PI; }
+    const g = this.g, me = g.me!, w = this.goal(); css(this.guide, 'display', w ? '' : 'none'); if (!w) { this.turn = null; return; }
+    // มองไม่เห็นจุดหมายตรง ๆ ให้ชี้ไปหัวเลี้ยวถัดไปแทน
+    const now = performance.now(); if (!g.hub && now > this.turnAt) { this.turnAt = now + 280; const c = g.stage.col; this.turn = c.sight(me.x, me.z, w.x, w.z, 0.5) ? null : c.route(me.x, me.z, w.x, w.z); } const q = this.turn ?? w; const d = Math.hypot(w.x - me.x, w.z - me.z); if (d < (g.hub ? 6 : 3)) { css(this.guide, 'display', 'none'); return; }
+    const y = g.stage.yAt(q.x, q.z) + 2.6, p = this.proj(q.x, y, q.z), W = g.view.w, H = g.view.h; let x = 0, Y = 0, a = Math.PI * 1.5; if (p && p[0] > 60 && p[0] < W - 60 && p[1] > 60 && p[1] < H - 160) { x = p[0]; Y = p[1] - 20; }
+    else { const t = angDiff(Math.atan2(q.x - me.x, q.z - me.z), g.cam.yaw), rx = Math.min(W * 0.36, 460), ry = Math.min(H * 0.3, 260); x = W / 2 - Math.sin(t) * rx; Y = H * 0.44 - Math.cos(t) * ry; a = Math.atan2(-Math.cos(t), -Math.sin(t)) + Math.PI; }
     css(this.guide, 'transform', `translate(${x.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-50%)`); css(this.guide.firstElementChild as HTMLElement, 'rotate', `${a.toFixed(2)}rad`); text(this.guideT, `${w.t} ${Math.round(d)} ม.`);
   }
+  turn: { x: number; z: number } | null = null; private turnAt = 0;
   private goal(): { x: number; z: number; t: string } | null {
     const g = this.g, H = g.hero!, S = g.stage, me = g.me!;
     if (S instanceof GateStage) {
       if (S.exitOn) return { x: S.exit.position.x, z: S.exit.position.z, t: 'กลับ' }; if (S.state.includes(1) || g.cleared) return null; const D = S.dun, here = D.roomAt(me.x, me.z), from = here >= 0 ? here : D.rooms.reduce((b, r) => (Math.hypot(r.x - me.x, r.z - me.z) < Math.hypot(b.x - me.x, b.z - me.z) && S.state[r.id] === 2 ? r : b), D.rooms[0]!).id;
+      if (here >= 0 && S.state[here] !== 2 && !['rest', 'start'].includes(D.rooms[here]!.kind)) { const r = D.rooms[here]!; return { x: r.x, z: r.z, t: r.kind === 'boss' ? 'เจ้าเกต' : 'ไปต่อ' }; }
       // เดินตามประตูไปห้องที่ยังไม่เคลียร์ใกล้ที่สุด
       const prev = new Map<number, [number, number]>([[from, [-1, -1]]]), q = [from]; let end = -1; while (q.length) { const r = q.shift()!; if (r !== from && S.state[r] !== 2 && !['rest', 'start'].includes(D.rooms[r]!.kind)) { end = r; break; } for (const d of D.doors) if (d.rooms.includes(r)) { const o = d.rooms[0] === r ? d.rooms[1] : d.rooms[0]; if (!prev.has(o)) { prev.set(o, [r, d.id]); q.push(o); } } }
-      if (end < 0) return null; let r = end, door = -1; while (r !== from) { const [p, d] = prev.get(r)!; door = d; r = p; } const a = D.doors[door - (door % 2)]!, b = D.doors[door - (door % 2) + 1]!; const nearA = Math.hypot(a.x - me.x, a.z - me.z) < 4 || here === -1; const w = a.rooms[0] === from ? (nearA ? b : a) : nearA || Math.hypot(b.x - me.x, b.z - me.z) < 4 ? a : b; return { x: w.x, z: w.z, t: 'ไปต่อ' };
+      if (end < 0) return null; let nx = end; for (let r = end; r !== from; r = prev.get(r)![0]) nx = r;
+      const R = D.rooms[nx]!, far = (o: { x: number; z: number }) => Math.hypot(o.x - R.x, o.z - R.z), ds = D.doors.filter((d) => d.rooms.includes(from) && d.rooms.includes(nx)).sort((p, q) => far(q) - far(p)), a = ds[0]!, b = ds[ds.length - 1]!, my = (o: { x: number; z: number }) => Math.hypot(o.x - me.x, o.z - me.z);
+      const w = here === from && my(a) > 4 ? a : my(b) > 3.4 ? b : R; return { x: w.x, z: w.z, t: nx === end && R.kind === 'boss' ? 'เจ้าเกต' : 'ไปต่อ' };
     }
     if (!g.hub) return null; const Q = QUESTS[H.quest]; if (!Q || questHave(H, Q) >= Q.goal.n) return null; const G = Q.goal, id = G.k === 'clear' || G.k === 'kill' || G.k === 'carve' ? `gate${G.v ?? 'E'}` : G.k === 'enh' ? 'chang' : G.k === 'duel' ? 'yak' : G.k === 'team' ? 'khru' : ''; const s = SPOTS.find((q) => q.id === id); return s ? { x: s.x, z: s.z, t: s.gate ? `เกต ${s.gate}` : s.name } : null;
   }
