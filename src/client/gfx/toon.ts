@@ -114,7 +114,7 @@ ${CLOTH}
   #define FX_SCALE uScale
 #endif
 float pierce( vec3 p, vec3 n ) {
-  vec3 w = abs( n ); w = pow( w, vec3( 5.0 ) ); w /= ( w.x + w.y + w.z );
+  vec3 w = abs( n ); w = pow( w, vec3( 5.0 ) ); w /= max( w.x + w.y + w.z, 1e-6 );
   return texture2D( uPierce, p.zy ).r * w.x + texture2D( uPierce, p.xz ).r * w.y + texture2D( uPierce, p.xy ).r * w.z;
 }
 float hash13( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
@@ -169,8 +169,10 @@ const FRAG_OUT = /* glsl */ `
   #ifdef STATIC
     // พื้นราบไม่ใช้ขอบแสง ไม่งั้นพื้นไกลออกไปจะเปลี่ยนเป็นอีกโทนสี
     rim *= 0.25 * ( 1.0 - smoothstep( 0.85, 0.97, vRestN.y ) );
+    outgoingLight += uRim * rim * 0.9 * diffuseColor.rgb;
+  #else
+    outgoingLight += uRim * rim * ( 0.34 + 0.9 * diffuseColor.rgb );
   #endif
-  outgoingLight += uRim * rim * ( 0.34 + 0.9 * diffuseColor.rgb );
   // ผิวธรรมดาสว่างสุดแค่ขาวกระดาษ เหลือความจ้าไว้ให้ของเรืองแสงจริง ๆ
   float ml = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ); if ( ml > 0.72 ) outgoingLight *= ( 0.72 + 0.26 * ( 1.0 - exp( -( ml - 0.72 ) * 2.4 ) ) ) / ml;
   outgoingLight = mix( outgoingLight, diffuseColor.rgb * uGlowGain, glowSlot );

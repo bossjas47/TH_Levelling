@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { toonMaterial } from './toon.ts';
 
-interface One { x: number; y: number; z: number; r: number; row: number; m: Float32Array; far: number; on: boolean }
+interface One { x: number; y: number; z: number; r: number; row: number; m: Float32Array; far: number; /** กล้องเข้าใกล้กว่านี้ไม่วาด */ near: number; /** ทิศหน้าของชิ้น: ซ่อนเฉพาะตอนกล้องหันไปทางเดียวกัน (ชิ้นอยู่หลังกล้อง) */ nx: number; nz: number; on: boolean }
 interface Kind { mesh: THREE.InstancedMesh; rows: THREE.InstancedBufferAttribute | null; list: One[]; base: number; dirty: boolean }
 
 const mats = new WeakMap<THREE.Texture, { a: THREE.Material; b: THREE.Material }>();
@@ -46,19 +46,19 @@ export class Statics {
     if (!g.boundingSphere) g.computeBoundingSphere();
     ball.copy(g.boundingSphere!).applyMatrix4(M);
     const R = k.mesh.userData.rows as number;
-    const o: One = { x: ball.center.x, y: ball.center.y, z: ball.center.z, r: ball.radius, row: R && row >= 0 ? -(row - k.base) / R : 0, m: new Float32Array(M.elements), far: Math.min(420, 34 + ball.radius * 26), on: true };
+    const o: One = { x: ball.center.x, y: ball.center.y, z: ball.center.z, r: ball.radius, row: R && row >= 0 ? -(row - k.base) / R : 0, m: new Float32Array(M.elements), far: Math.min(420, 34 + ball.radius * 26), near: 0, nx: 0, nz: 0, on: true };
     k.list.push(o);
     return o;
   }
   update(cam: THREE.Camera, fr: THREE.Frustum) {
-    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, e = cam.matrixWorld.elements, fl = Math.hypot(e[8]!, e[10]!) || 1, fx = -e[8]! / fl, fz = -e[10]! / fl;
     for (const k of this.kinds.values()) {
       const a = k.mesh.instanceMatrix.array as Float32Array, rw = k.rows?.array as Float32Array | undefined;
       let n = 0;
       for (const o of k.list) {
         if (!o.on) continue;
         const F = Math.min(this.max, o.far * this.far) + o.r, d = (o.x - cx) ** 2 + (o.y - cy) ** 2 + (o.z - cz) ** 2;
-        if (d > F * F) continue;
+        if (d > F * F || (d < o.near * o.near && fx * o.nx + fz * o.nz >= (o.nx || o.nz ? 0.6 : 0))) continue;
         ball.center.set(o.x, o.y, o.z); ball.radius = o.r;
         if (!fr.intersectsSphere(ball)) continue;
         a.set(o.m, n * 16);

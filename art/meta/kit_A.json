@@ -1,0 +1,245 @@
+{
+ "rows": [
+  "himma"
+ ],
+ "pieces": {
+  "floor_c": {
+   "light": {
+    "color": "#a98bff",
+    "z": 0.1,
+    "range": 5.0
+   },
+   "h": 0.03
+  },
+  "wall_b": {
+   "light": {
+    "color": "#ffc65a",
+    "x": 0.0,
+    "y": -0.9,
+    "z": 1.8,
+    "range": 6
+   },
+   "h": 8.95
+  },
+  "wall_c": {
+   "light": {
+    "color": "#a98bff",
+    "x": 0.0,
+    "y": -0.9,
+    "z": 1.7,
+    "range": 6
+   },
+   "h": 8.95
+  },
+  "pillar_a": {
+   "r": 1.05,
+   "light": {
+    "color": "#ffc65a",
+    "z": 1.9,
+    "range": 7
+   },
+   "h": 9.3
+  },
+  "pillar_b": {
+   "r": 1.05,
+   "light": {
+    "color": "#a98bff",
+    "z": 1.6,
+    "range": 6
+   },
+   "h": 6.1
+  },
+  "prop_a": {
+   "r": 0.72,
+   "h": 1.65,
+   "breakable": true,
+   "light": {
+    "color": "#ffc65a",
+    "z": 1.1,
+    "range": 4.5
+   }
+  },
+  "prop_b": {
+   "box": [
+    1.25,
+    0.55
+   ],
+   "h": 1.15,
+   "light": {
+    "color": "#ffc65a",
+    "x": -1.2,
+    "z": 0.5,
+    "range": 3.6
+   }
+  },
+  "prop_c": {
+   "r": 0.62,
+   "h": 2.35,
+   "light": {
+    "color": "#ffc65a",
+    "x": -0.42,
+    "z": 1.2,
+    "range": 5
+   }
+  },
+  "prop_d": {
+   "r": 0.85,
+   "h": 1.45,
+   "breakable": true,
+   "light": {
+    "color": "#ffc65a",
+    "x": 0.55,
+    "y": -0.45,
+    "z": 0.3,
+    "range": 2.8
+   }
+  },
+  "prop_e": {
+   "r": 0.7,
+   "h": 1.35,
+   "light": {
+    "color": "#a98bff",
+    "z": 1.1,
+    "range": 5
+   }
+  },
+  "prop_f": {
+   "box": [
+    0.95,
+    0.52
+   ],
+   "h": 2.35,
+   "light": {
+    "color": "#ffc65a",
+    "x": 0.8,
+    "y": -0.3,
+    "z": 2.0,
+    "range": 3.6
+   }
+  },
+  "prop_g": {
+   "box": [
+    1.15,
+    0.45
+   ],
+   "h": 2.0
+  },
+  "prop_h": {
+   "r": 0.68,
+   "h": 1.45,
+   "breakable": true,
+   "light": {
+    "color": "#ffc65a",
+    "z": 1.3,
+    "range": 3.6
+   }
+  },
+  "light_a": {
+   "r": 0.36,
+   "h": 2.7,
+   "light": {
+    "color": "#ffc65a",
+    "x": -0.1,
+    "y": -0.35,
+    "z": 2.0,
+    "range": 9
+   }
+  },
+  "light_b": {
+   "r": 0.34,
+   "h": 1.95,
+   "light": {
+    "color": "#a98bff",
+    "y": -0.2,
+    "z": 1.7,
+    "range": 8
+   }
+  },
+  "hang_a": {
+   "h": 4.6,
+   "light": {
+    "color": "#ffc65a",
+    "z": -3.6,
+    "range": 8
+   }
+  },
+  "hang_b": {
+   "h": 4.4,
+   "light": {
+    "color": "#ffc65a",
+    "z": -3.2,
+    "range": 8
+   }
+  },
+  "awall_a": {
+   "light": {
+    "color": "#ffc65a",
+    "x": 0.0,
+    "y": -1.2,
+    "z": 2.0,
+    "range": 9
+   },
+   "h": 14.5
+  },
+  "awall_b": {
+   "light": {
+    "color": "#a98bff",
+    "x": 0.0,
+    "y": -1.4,
+    "z": 2.6,
+    "range": 10
+   },
+   "h": 14.5
+  },
+  "arch": {
+   "piers": [
+    [
+     -4.65,
+     0.2,
+     1.05,
+     0.95
+    ],
+    [
+     4.65,
+     0.2,
+     1.05,
+     0.95
+    ]
+   ],
+   "light": {
+    "color": "#ffc65a",
+    "y": -1.5,
+    "z": 3.6,
+    "range": 9
+   },
+   "h": 15.2
+  },
+  "big_a": {
+   "r": 9.0,
+   "h": 40,
+   "light": {
+    "color": "#ffc65a",
+    "z": 9,
+    "range": 26
+   }
+  },
+  "big_b": {
+   "r": 9.0,
+   "h": 40,
+   "light": {
+    "color": "#ffc65a",
+    "z": 8,
+    "range": 24
+   }
+  },
+  "big_c": {
+   "r": 9.0,
+   "h": 33,
+   "light": {
+    "color": "#a98bff",
+    "z": 14,
+    "range": 26
+   }
+  }
+ }
+}

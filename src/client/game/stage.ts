@@ -200,7 +200,7 @@ export class GateStage extends Stage {
       if (!l) return; const c = Math.cos(o.yaw), s = Math.sin(o.yaw), lx = (l.x ?? 0) * o.s, ly = (l.y ?? 0) * o.s, x = o.x + lx * c - ly * s, z = o.z - lx * s - ly * c, y = o.y + l.z * o.s;
       P.add({ x, z, r: l.range * o.s, color: l.color, k: 0.6 * Math.max(0.35, 1 - y / 20) }); if (y < 9) S.add(x, y, z, l.color, w);
     };
-    for (const o of all) { const m = src.get(o.p); if (!m) continue; h.st.kind(o.p, m, n.get(o.p)!); const q = h.st.add(o.p, o.x, o.y, o.z, o.yaw, o.s, o.s, o.s); if (q && D.bigs.includes(o)) q.far = 400; glow(lightOf(kit, o.p), o); }
+    for (const o of all) { const m = src.get(o.p); if (!m) continue; h.st.kind(o.p, m, n.get(o.p)!); const q = h.st.add(o.p, o.x, o.y, o.z, o.yaw, o.s, o.s, o.s); if (q && D.bigs.includes(o)) q.far = 400; if (q && o.p === 'arch') q.near = 3.4; if (q && o.p.startsWith('awall')) { const ax = D.arena.x - o.x, az = D.arena.z - o.z, al = Math.hypot(ax, az) || 1; q.near = 6.5; q.nx = ax / al; q.nz = az / al; } glow(lightOf(kit, o.p), o); }
     // ลานบอส: แสงประจำเกตสองสีสลับรอบวง
     for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; P.add({ x: D.arena.x + Math.sin(a) * 22, z: D.arena.z + Math.cos(a) * 22, r: 13, color: k & 1 ? G.accent : G.color, k: 0.3 }); }
     P.add({ x: D.arena.x, z: D.arena.z, r: 27, color: G.color, k: 0.2 });

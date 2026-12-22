@@ -575,12 +575,12 @@ export abstract class Battle extends Zone {
     if (d < 0.5) { n.st = ST.idle; n.yaw = turnTo(n.yaw, n.own.yaw, dt * 4); return; }
     this.walk(n, g.x, g.z, Math.max(this.speed(n), n.own.d.move * (d > 4 ? 1.35 : 0.95)), dt);
   }
-  /** ตำแหน่งในขบวน: พัดด้านหลังเจ้านาย */
+  /** ตำแหน่งในขบวน: ขนาบสองข้างเจ้านาย เว้นด้านหลังไว้ให้กล้องมองเห็น */
   private slotOf(n: Npc) {
     const p = n.own!, k = this.packs.get(p.id);
     if (k?.order === 'seal') { const q = this.sealAt(n.slot); if (q) return q; k.order = 'follow'; }
     if (k?.order === 'hold') { const t = (n.slot / 8) * Math.PI * 2; return { x: k.ox + Math.sin(t) * 2.2, z: k.oz + Math.cos(t) * 2.2 }; }
-    const row = n.slot < 4 ? 0 : 1, i = row ? n.slot - 4 : n.slot, w = row ? 6 : 4, a = p.yaw + Math.PI + ((i - (w - 1) / 2) / w) * 2.6, R = (k?.order === 'guard' ? 1.7 : 2.6) + row * 1.8;
+    const row = n.slot < 4 ? 0 : 1, i = row ? n.slot - 4 : n.slot, j = i >> 1, a = p.yaw + (i & 1 ? 1 : -1) * (row ? 0.95 + j * 0.55 : 1.2 + j * 0.68), R = (k?.order === 'guard' ? 1.7 : 2.5) + row * 1.9 + n.r * 0.5;
     return { x: p.x + Math.sin(a) * R, z: p.z + Math.cos(a) * R };
   }
 

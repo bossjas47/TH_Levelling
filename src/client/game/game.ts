@@ -118,10 +118,11 @@ export class Game implements Host {
   run() { this.last = performance.now(); requestAnimationFrame(this.frame); }
   private frame = (T: number) => {
     requestAnimationFrame(this.frame); const real = clamp((T - this.last) / 1000, 0.001, 0.1); this.last = T;
+    if (!this.busyLoad) this.view.pace(real); // เปลี่ยนขนาดผืนภาพจะล้างจอ ต้องทำก่อนวาด
     this.net.tick(); this.input.poll(real);
     if (this.show) { this.show.update(real); this.view.draw(this.show.scene, real); }
     else if (this.me && !this.busyLoad) this.play(real);
-    this.ui.frame(real); this.view.pace(real);
+    this.ui.frame(real);
   };
   private play(real: number) {
     const me = this.me!, S = this.stage, fx = this.fx, v = this.view, now = this.net.now(), av = me.av, [lx, ly, wh] = this.input.look();

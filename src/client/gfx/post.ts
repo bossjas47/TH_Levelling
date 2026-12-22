@@ -4,15 +4,17 @@ import type { Mood } from './mood.ts';
 import { toonShared } from './toon.ts';
 
 const VERT = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`;
-const BRIGHT = /* glsl */ `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float cut;
-vec3 b( vec2 o ) { vec3 c = min( texture2D( t, vUv + o * px ).rgb, vec3( 6.0 ) ); float l = max( c.r, max( c.g, c.b ) ); return c * smoothstep( cut, cut + 0.55, l ); }
+/** จุดภาพเสีย (NaN) เพียงจุดเดียวจะลามทั้งจอผ่านแสงฟุ้ง จึงคัดทิ้งตั้งแต่ต้นทาง */
+const OK = /* glsl */ `vec3 ok( vec3 c ) { return c.r + c.g + c.b < 9e3 && c.r + c.g + c.b > -9e3 ? c : vec3( 0.0 ); }\n`;
+const BRIGHT = /* glsl */ `${OK}varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float cut;
+vec3 b( vec2 o ) { vec3 c = min( ok( texture2D( t, vUv + o * px ).rgb ), vec3( 6.0 ) ); float l = max( c.r, max( c.g, c.b ) ); return c * smoothstep( cut, cut + 0.55, l ); }
 void main() { gl_FragColor = vec4( ( b( vec2( -1, -1 ) ) + b( vec2( 1, -1 ) ) + b( vec2( -1, 1 ) ) + b( vec2( 1, 1 ) ) ) * 0.25, 1.0 ); }`;
 const DOWN = /* glsl */ `varying vec2 vUv; uniform sampler2D t; uniform vec2 px;
 void main() { vec3 c = texture2D( t, vUv ).rgb * 4.0; c += texture2D( t, vUv + vec2( -1, -1 ) * px ).rgb + texture2D( t, vUv + vec2( 1, -1 ) * px ).rgb + texture2D( t, vUv + vec2( -1, 1 ) * px ).rgb + texture2D( t, vUv + vec2( 1, 1 ) * px ).rgb; gl_FragColor = vec4( c / 8.0, 1.0 ); }`;
 const UP = /* glsl */ `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float k;
 void main() { vec3 c = ( texture2D( t, vUv + vec2( -1, 0 ) * px ).rgb + texture2D( t, vUv + vec2( 1, 0 ) * px ).rgb + texture2D( t, vUv + vec2( 0, -1 ) * px ).rgb + texture2D( t, vUv + vec2( 0, 1 ) * px ).rgb ) * 2.0;
   c += texture2D( t, vUv + vec2( -.7, -.7 ) * px ).rgb + texture2D( t, vUv + vec2( .7, -.7 ) * px ).rgb + texture2D( t, vUv + vec2( -.7, .7 ) * px ).rgb + texture2D( t, vUv + vec2( .7, .7 ) * px ).rgb; gl_FragColor = vec4( c / 12.0 * k, 1.0 ); }`;
-const FINAL = /* glsl */ `varying vec2 vUv; uniform sampler2D t; uniform sampler2D bl; uniform float uBloom; uniform vec3 uLift; uniform vec3 uGain; uniform float uSat;
+const FINAL = /* glsl */ `${OK}varying vec2 vUv; uniform sampler2D t; uniform sampler2D bl; uniform float uBloom; uniform vec3 uLift; uniform vec3 uGain; uniform float uSat;
 uniform float uTime; uniform float uHurt; uniform float uLow; uniform float uRush; uniform vec4 uFlash; uniform vec2 uRes; uniform float uVig; uniform float uWarp; uniform vec2 uWarpAt;
 float hs( vec2 p ) { p = fract( p * vec2( 123.34, 345.45 ) ); p += dot( p, p + 34.345 ); return fract( p.x * p.y ); }
 vec3 shoulder( vec3 x ) { return mix( x, 0.78 + 0.22 * ( 1.0 - exp( -max( x - 0.78, 0.0 ) / 0.30 ) ), step( 0.78, x ) ); }
@@ -20,7 +22,7 @@ void main() {
   vec2 q = vUv - 0.5; float d2 = dot( q, q );
   vec2 uv = vUv;
   if ( uWarp > 0.001 ) { vec2 w = vUv - uWarpAt; w.x *= uRes.x / uRes.y; float r = length( w ); float R = ( 1.0 - uWarp ) * 0.9; float k = smoothstep( 0.14, 0.0, abs( r - R ) ) * uWarp; uv += normalize( w + 1e-5 ) * k * 0.03; }
-  vec3 c = texture2D( t, uv ).rgb;
+  vec3 c = ok( texture2D( t, uv ).rgb );
   if ( uRush > 0.001 ) { vec3 s = vec3( 0.0 ); for ( int i = 1; i <= 5; i++ ) s += texture2D( t, 0.5 + ( uv - 0.5 ) * ( 1.0 - float( i ) * 0.022 * uRush * smoothstep( 0.02, 0.3, d2 ) * 3.0 ) ).rgb; c = mix( c, s / 5.0, smoothstep( 0.02, 0.16, d2 ) * min( 1.0, uRush * 1.4 ) );
     float a = atan( q.y, q.x ); float ln = step( 0.80, hs( vec2( floor( a * 46.0 ), floor( uTime * 24.0 ) ) ) ) * smoothstep( 0.10, 0.30, d2 ); c += ln * 0.10 * uRush; }
   c += texture2D( bl, uv ).rgb * uBloom;
