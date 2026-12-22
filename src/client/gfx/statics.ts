@@ -46,7 +46,7 @@ export class Statics {
     if (!g.boundingSphere) g.computeBoundingSphere();
     ball.copy(g.boundingSphere!).applyMatrix4(M);
     const R = k.mesh.userData.rows as number;
-    const o: One = { x: ball.center.x, y: ball.center.y, z: ball.center.z, r: ball.radius, row: R && row >= 0 ? -(row - k.base) / R : 0, m: new Float32Array(M.elements), far: Math.min(420, 34 + ball.radius * 26), near: 0, nx: 0, nz: 0, on: true };
+    const o: One = { x: ball.center.x, y: ball.center.y, z: ball.center.z, r: ball.radius, row: R && row >= 0 ? -(row - k.base) / R : 0, m: new Float32Array(M.elements), far: Math.min(420, 34 + ball.radius * 26), /* ของชิ้นเล็กที่มาจ่อหน้ากล้องไม่ต้องวาด ไม่งั้นบังทั้งจอ */ near: ball.radius < 1.5 ? ball.radius + 0.7 : 0, nx: 0, nz: 0, on: true };
     k.list.push(o);
     return o;
   }
