@@ -167,7 +167,8 @@ const FRAG_OUT = /* glsl */ `
   vec3 pool = poolAt( vW ) + flare( vW );
   outgoingLight += diffuseColor.rgb * pool * ( 0.72 + 0.28 * upN );
   #ifdef STATIC
-    rim *= 0.25;
+    // พื้นราบไม่ใช้ขอบแสง ไม่งั้นพื้นไกลออกไปจะเปลี่ยนเป็นอีกโทนสี
+    rim *= 0.25 * ( 1.0 - smoothstep( 0.85, 0.97, vRestN.y ) );
   #endif
   outgoingLight += uRim * rim * ( 0.34 + 0.9 * diffuseColor.rgb );
   // ผิวธรรมดาสว่างสุดแค่ขาวกระดาษ เหลือความจ้าไว้ให้ของเรืองแสงจริง ๆ
