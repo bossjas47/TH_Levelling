@@ -374,7 +374,7 @@ export abstract class Battle extends Zone {
       if (a && this.hostile(a.team, p.team)) { a.poise -= 16; if (a.poise <= 0) { a.poise = a.poiseMax; this.stagger(a, a.tier === 2 ? 4.6 : 1.6); } }
     }
     v = Math.max(1, Math.round(v));
-    if (p.shield > 0) { const s = Math.min(p.shield, v); p.shield -= s; v -= s; fl |= D.shield; }
+    if (p.shield > 0) { const s = Math.min(Math.ceil(p.shield), v); p.shield = Math.max(0, p.shield - s); v -= s; fl |= D.shield; }
     p.lastHurt = now;
     p.hp -= v; p.score.taken += v;
     if (by) by.score.dmg += v;

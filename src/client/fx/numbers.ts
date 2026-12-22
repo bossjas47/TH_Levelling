@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { toonShared } from '../gfx/toon.ts';
 
-const WORDS = ['หลบ!', 'หลบสมบูรณ์', 'กันได้!', 'อมตะ', 'ล้มแล้ว', 'เสียหลัก!', 'พลาด', 'จุดอ่อน'] as const;
+const WORDS = ['หลบ!', 'หลบสมบูรณ์', 'กันได้!', 'อมตะ', 'ล้มแล้ว', 'เสียหลัก!', 'พลาด', 'จุดอ่อน', 'กันไว้', 'ติดเกราะ'] as const;
 export type Word = (typeof WORDS)[number];
 const CH = '0123456789+-.KM!';
-const W = 1024, H = 256, CW = 64;
+const W = 1024, H = 320, CW = 64;
 interface Num { cells: number[]; ws: number[]; w: number; x: number; y: number; z: number; vx: number; vy: number; t: number; life: number; size: number; r: number; g: number; b: number; pop: number }
 
 export class Numbers {
