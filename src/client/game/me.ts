@@ -49,7 +49,7 @@ export class Me {
   stop() { this.doing = null; this.av.stopAct(); }
   knock(x: number, z: number) { this.kb = { dx: (x - this.x) / 0.16, dz: (z - this.z) / 0.16, t: 0.16 }; }
   cd(k: string) { const c = this.cds.get(k), t = performance.now(); return c && c.end > t ? c.end - t : 0; }
-  private setCd(k: string, sec: number) { this.cds.set(k, { end: performance.now() + sec * 1000, len: sec * 1000 }); }
+  setCd(k: string, sec: number) { this.cds.set(k, { end: performance.now() + sec * 1000, len: sec * 1000 }); }
   rollFill() { return this.rolls >= this.d.dodges ? 1 : clamp(1 - (this.rollAt - performance.now()) / (DODGE.recharge * 1000), 0, 1); }
 
   /** เลือกเป้า: เป้าที่ล็อกไว้ก่อน แล้วค่อยตัวที่ใกล้และตรงทิศที่สุด */

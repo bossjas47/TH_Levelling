@@ -32,7 +32,8 @@ export class Input {
   onUnlock: () => void = () => {};
   lock() { if (this.touch || this.locked) return; try { const p = this.el.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* เบราว์เซอร์ไม่อนุญาต */ } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
-  tap(c: Cmd, hold: boolean) { this.press.set(c, performance.now()); if (hold) this.hold.add(c); }
+  /** วงล้อที่เปิดอยู่ขอรับปุ่มก่อน */ grab: ((c: Cmd) => boolean) | null = null;
+  tap(c: Cmd, hold: boolean) { if (this.grab?.(c)) return; this.press.set(c, performance.now()); if (hold) this.hold.add(c); }
   lift(c: Cmd) { this.hold.delete(c); }
   held(c: Cmd) { return this.enabled && this.hold.has(c); }
   /** กดแล้วหรือยัง (ใช้แล้วหมดไป) */

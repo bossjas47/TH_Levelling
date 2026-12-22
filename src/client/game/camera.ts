@@ -20,10 +20,10 @@ export function solidAt(col: Collider, x: number, y: number, z: number, pad: num
 
 export class CamRig {
   yaw = 0; pitch = 0.24; /** ระยะที่ผู้เล่นตั้งไว้ */ dist = 5.4; sens = 1; invert = 1;
-  /** ใช้ตอนฉากพิเศษ: กล้องไม่ฟังเมาส์ */ hold: { yaw?: number; pitch?: number; dist?: number; up?: number } | null = null;
-  private cur = 5.4; private focus = new THREE.Vector3(); private ready = false; private idle = 0; private t = 0; private fov = 58; kick = 0; private up = 1.5; private side = 0.42;
+  /** ใช้ตอนฉากพิเศษ: กล้องไม่ฟังเมาส์ */ hold: { yaw?: number; pitch?: number; dist?: number; up?: number; side?: number } | null = null; private back: number | null = null;
+  private cur = 5.4; private focus = new THREE.Vector3(); private ready = false; private idle = 0; private t = 0; private fov = 58; kick = 0; private up = 1.5; private side = 0.42; private sideK = 0.42;
   constructor(readonly cam: THREE.PerspectiveCamera) {}
-  snap(yaw: number) { this.yaw = yaw; this.pitch = 0.24; this.ready = false; }
+  snap(yaw: number) { this.back = null; this.yaw = yaw; this.pitch = 0.24; this.ready = false; }
   look(dx: number, dy: number) { if (dx || dy) this.idle = 0; this.yaw -= dx * this.sens; this.pitch = clamp(this.pitch + dy * this.sens * this.invert, -0.42, 1.25); }
   /** ทิศเดินบนพื้นจากปุ่ม: x ขวา y หน้า */
   dir(mx: number, my: number) { return Math.atan2(Math.sin(this.yaw) * my - Math.cos(this.yaw) * mx, Math.cos(this.yaw) * my + Math.sin(this.yaw) * mx); }
@@ -31,6 +31,7 @@ export class CamRig {
     this.t += dt; this.idle += dt; const c = this.cam, H = this.hold;
     if (o.lock) { const w = Math.atan2(o.lock.x - me.x, o.lock.z - me.z); if (this.idle > 0.35) { this.yaw += angDiff(w, this.yaw) * Math.min(1, dt * 5.5); this.pitch += (0.2 - this.pitch) * Math.min(1, dt * 1.6); } }
     else if (o.follow && o.run && this.idle > 0.9) { const d = angDiff(me.yaw, this.yaw); if (Math.abs(d) < 2.5) this.yaw += d * Math.min(1, dt * 0.75); }
+    if (H?.yaw !== undefined && this.back === null) this.back = this.yaw; if (!H && this.back !== null) { const d = angDiff(this.back, this.yaw); this.yaw += d * Math.min(1, dt * 6); if (Math.abs(d) < 0.02 || this.idle < 0.05) this.back = null; }
     if (H) { if (H.yaw !== undefined) this.yaw += angDiff(H.yaw, this.yaw) * Math.min(1, dt * 4); if (H.pitch !== undefined) this.pitch += (H.pitch - this.pitch) * Math.min(1, dt * 4); }
     const up = H?.up ?? 1.5 + (o.big ?? 0) * 0.55; this.up += (up - this.up) * Math.min(1, dt * 4); const fx0 = me.x, fy = me.y + this.up, fz = me.z;
     if (!this.ready) { this.focus.set(fx0, fy, fz); this.ready = true; this.cur = this.dist; } const k = 1 - Math.exp(-dt * 16); this.focus.x += (fx0 - this.focus.x) * k; this.focus.z += (fz - this.focus.z) * k; this.focus.y += (fy - this.focus.y) * (1 - Math.exp(-dt * 9));
@@ -38,7 +39,7 @@ export class CamRig {
     // ไล่จากหัวไปหากล้อง หยุดก่อนถึงกำแพง
     let L = want; const wall = st.kind === 'gate' ? 6.6 : 0; for (let s = 0.5; s <= want; s += 0.22) { const x = this.focus.x + dx * s, y = this.focus.y + dy * s, z = this.focus.z + dz * s; if (solidAt(st.col, x, y, z, 0.22, wall) || y < st.yAt(x, z) + 0.22) { L = Math.max(0.9, s - 0.28); break; } }
     this.cur = L < this.cur ? this.cur + (L - this.cur) * Math.min(1, dt * 22) : this.cur + (L - this.cur) * Math.min(1, dt * 3.4);
-    const side = this.side * Math.min(1, this.cur / 4) * (o.big ? 0.4 : 1), rx = -cs * side, rz = sn * side;
+    this.sideK += ((H?.side ?? this.side * Math.min(1, this.cur / 4) * (o.big ? 0.4 : 1)) - this.sideK) * Math.min(1, dt * 6); const side = this.sideK, rx = -cs * side, rz = sn * side;
     c.position.set(this.focus.x + dx * this.cur + rx, Math.max(st.yAt(this.focus.x + dx * this.cur, this.focus.z + dz * this.cur) + 0.25, this.focus.y + dy * this.cur), this.focus.z + dz * this.cur + rz);
     const q = fx.shake * fx.shake, n = (a: number) => Math.sin(this.t * a) * 0.6 + Math.sin(this.t * a * 1.7 + 2) * 0.4;
     c.up.set(0, 1, 0); c.lookAt(this.focus.x + rx, this.focus.y + dy * 0.1, this.focus.z + rz); if (q > 0.0005) { c.rotateX(n(41) * q * 0.035); c.rotateY(n(37) * q * 0.035); c.rotateZ(n(29) * q * 0.03); c.position.x += n(47) * q * 0.12; c.position.y += n(43) * q * 0.12; }

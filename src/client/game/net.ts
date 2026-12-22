@@ -41,6 +41,7 @@ export class Net {
   }
   private kill() { const w = this.ws; this.ws = null; if (w) { w.onclose = w.onmessage = w.onopen = null; try { w.close(); } catch { /* ปิดไปแล้ว */ } } }
   close() { this.who = null; this.kill(); this.set('off'); }
+  get name() { return this.who?.name ?? ''; }
   /** จำรหัสตั๋วไว้ใช้ตอนต่อใหม่ */
   token(t: string) { if (this.who) this.who = { ...this.who, token: t }; }
   private set(s: NetState, why?: string) { if (s === this.state && !why) return; this.state = s; this.onState(s, why); }
