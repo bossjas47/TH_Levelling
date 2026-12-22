@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ENV_GLSL, env } from './env.ts';
 import { puppetTexture } from './puppet.ts';
+import { toonShared } from './toon.ts';
 
 const V = /* glsl */ `varying vec2 vUv; varying vec3 vW; varying float vZ; void main() { vUv = uv; vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; vec4 mv = viewMatrix * w; vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
 
@@ -9,8 +10,8 @@ const V = /* glsl */ `varying vec2 vUv; varying vec3 vW; varying float vZ; void 
 export function makePortal(color: string, w = 4, h = 5.5): THREE.Mesh {
   const m = new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false,
-    uniforms: { ...env, uC: { value: new THREE.Color(color) }, uOpen: { value: 1 }, uHot: { value: 0 }, uR: { value: new THREE.Vector2(w / 2, h) } }, vertexShader: V,
-    fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vW; varying float vZ; uniform vec3 uC; uniform float uOpen; uniform float uHot; uniform vec2 uR;
+    uniforms: { ...env, uSee: toonShared.uSee, uC: { value: new THREE.Color(color) }, uOpen: { value: 1 }, uHot: { value: 0 }, uR: { value: new THREE.Vector2(w / 2, h) } }, vertexShader: V,
+    fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vW; varying float vZ; uniform vec3 uC; uniform float uOpen; uniform float uHot; uniform vec2 uR; uniform vec4 uSee;
 ${ENV_GLSL}
 void main() {
   vec2 q = vec2( ( vUv.x - 0.5 ) * 2.0 * uR.x, ( vUv.y - 0.47 ) * uR.y ); vec2 e = q / vec2( uR.x * 0.98, uR.y * 0.52 ); float r = length( e ), a = atan( e.y, e.x );
@@ -21,6 +22,8 @@ void main() {
   vec3 c = mix( uC * 0.05, uC * 0.42, step( 0.47, n ) ); c = mix( c, uC * 1.05, step( 0.56, f ) ); c = mix( c, vec3( 1.0 ) * 0.5 + uC * 1.5, smoothstep( 0.63, 0.66, f ) );
   c = mix( c, vec3( 0.004, 0.002, 0.010 ), smoothstep( 0.62, 0.18, r ) * ( 0.62 + 0.38 * step( n, 0.52 ) ) );
   c += ( uC * 1.7 + 0.35 ) * smoothstep( edge - 0.13, edge - 0.02, r );
+  // ตัวเราอยู่หลังประตู: เปิดช่องให้มองทะลุเห็นตัวเอง
+  if ( uSee.w > 0.0 && vZ < uSee.z - 0.25 ) in1 *= 1.0 - 0.86 * smoothstep( 1.25, 0.6, length( ( gl_FragCoord.xy - uSee.xy ) * vec2( 1.0, 0.75 ) ) / uSee.w );
   gl_FragColor = vec4( mix( c, vec3( 0.02, 0.01, 0.01 ), uTheatre ), in1 );
 }`,
   });
