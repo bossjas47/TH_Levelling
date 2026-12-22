@@ -11,7 +11,7 @@ import { DEFAULT_LOOK } from '../src/shared/data/look.ts';
 import { DAILY, QUESTS } from '../src/shared/data/quests.ts';
 import { GRADES, promoteCost } from '../src/shared/data/shadows.ts';
 import { POINTS_PER_LEVEL, STATS } from '../src/shared/data/stats.ts';
-import { buildDungeon } from '../src/shared/dungeon.ts';
+import { buildDungeon, type Dungeon } from '../src/shared/dungeon.ts';
 import { shopSeed } from '../src/shared/hero.ts';
 import { type Down, PROTO, type Up } from '../src/shared/net.ts';
 import { hash, Rng } from '../src/shared/rng.ts';
@@ -223,6 +223,17 @@ describe('เกต', () => {
     const t = s.until(() => s.bots.every((q) => q.cleared), 900); expect(t).toBeGreaterThan(30); expect(s.errs).toEqual([]);
     const h = s.game.players.get(a.id)!.hero; expect(h.clears.E).toBe(1); expect(h.level).toBeGreaterThan(1); expect(h.gold).toBeGreaterThan(120);
   }, 60000);
+  it('ล้มทั้งทีมแล้วกลับจุดเริ่มได้จริงแม้เน็ตช้า ตำแหน่งเก่าที่มาถึงทีหลังไม่ดึงตัวกลับ', async () => {
+    const s = new Sim(110), l = [await s.join({ name: 'ก๊อก', cls: 'boxer' }), await s.join({ name: 'ข้าว', cls: 'healer' })];
+    s.until(() => l.every((q) => q.kind === 'hub' && !!q.d), 5); l[0]!.up({ t: 'open', g: 'E', lv: 1 }); s.until(() => l[0]!.kind === 'gate', 3); l[1]!.up({ t: 'join', z: l[0]!.zone }); s.until(() => l[1]!.kind === 'gate', 3); s.until(() => false, 1.5);
+    const ps = l.map((q) => s.game.players.get(q.id)!), z = ps[0]!.zone as unknown as { dun: Dungeon; now: number; hurtPlayer(p: Player, v: number, s: object, H: number): void }, D = z.dun, gap = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.hypot(p.x - q.x, p.z - q.z);
+    const far = D.rooms.reduce((a, r) => (gap(r, D.spawn) > gap(a, D.spawn) ? r : a)); expect(gap(far, D.spawn)).toBeGreaterThan(40);
+    // เดินไปถึงห้องไกล (ปักตำแหน่งทั้งสองฝั่งจนข้อความเก่าในสายหมด) แล้วล้มพร้อมกัน
+    for (let i = 0; i < 12; i++) { ps.forEach((p, k) => { p.x = l[k]!.x = far.x + k; p.z = l[k]!.z = far.z; p.hist.length = 0; }); s.step(); }
+    for (const p of ps) { p.freeRise = false; p.hero.goods.wake = 0; p.inv.length = 0; z.hurtPlayer(p, 1e9, { id: 99, lv: 1, x: p.x, z: p.z }, z.now); }
+    expect(ps.map((p) => p.down)).toEqual([true, true]); expect(s.until(() => ps.every((p) => !p.down), 9)).toBeGreaterThan(1); s.until(() => false, 0.7);
+    ps.forEach((p, k) => { expect(gap(p, D.spawn)).toBeLessThan(10); expect(gap(p, l[k]!)).toBeLessThan(3); }); expect(s.errs).toEqual([]);
+  });
   it('ทุกเกตเล่นจบได้ในระดับต้นและระดับสูงสุด', async () => {
     for (const g of GATE_IDS) for (const lv of [gateLevels(GATES[g])[0]!, gateLevels(GATES[g]).at(-1)!]) {
       const s = new Sim(); for (const [i, c] of (['guardian', 'mystic', 'glaive'] as const).entries()) await s.join({ name: `บอท${i}`, cls: c, skill: 0.5 });

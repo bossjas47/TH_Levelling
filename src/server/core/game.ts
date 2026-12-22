@@ -147,6 +147,15 @@ export class Game {
     if (!q) return;
     p.lastSeen = this.now;
     if (p.down && p.zone.kind !== 'hub') return;
+    // เพิ่งถูกย้ายที่: ตำแหน่งเก่าที่ยังค้างในสายไม่นับ จนกว่าเครื่องผู้เล่นจะตอบจากที่ใหม่
+    if (p.hop) {
+      p.hop.at ||= this.now;
+      if (dist2(q.x, q.z, p.hop.x, p.hop.z) > 2.25) {
+        if (this.now - p.hop.at > 2000) { p.hop.at = this.now; p.push({ t: 'tp', id: p.id, x: p.x, z: p.z, y: p.yaw, how: 'go' }); }
+        return;
+      }
+      p.hop = null;
+    }
     // กันค่าผิดปกติ: กระโดดไกลเกินจริงในครั้งเดียวไม่รับ
     if (p.zone.kind !== 'hub' && p.hist.length && dist2(p.x, p.z, q.x, q.z) > 26 * 26) { p.push({ t: 'tp', id: p.id, x: p.x, z: p.z, y: p.yaw, how: 'go' }); return; }
     p.move(clamp(q.t, this.now - 350, this.now), q.x, q.z, q.yaw, q.mv);

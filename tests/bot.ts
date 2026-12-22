@@ -68,7 +68,7 @@ export class Bot {
       case 'd': for (const [t, v, f, s] of m.l) { if (t === this.id) { if (f & 16) this.stat.perfect++; else if (f & 4) this.stat.dodged++; else if (!(f & 2)) { this.stat.taken += v; this.stat.hitsIn++; } } else if (s === this.id) this.stat.dealt += v; } break;
       case 'v': this.hp = m.hp; this.mx = m.mx; this.mp = m.mp; this.ult = m.u; break;
       case 'kb': if (m.id === this.id) { this.x = m.x; this.z = m.z; } break;
-      case 'tp': if (m.id === this.id) { this.x = m.x; this.z = m.z; this.way = null; } break;
+      case 'tp': if (m.id === this.id) { this.x = m.x; this.z = m.z; this.way = null; this.stateAt = 0; this.state(now, now + this.off); } break;
       case 'room': this.rooms[m.r] = m.s; break;
       case 'corpse': this.corpses.set(m.id, { x: m.x, z: m.z, n: m.tier === 2 ? 3 : 1 }); break;
       case 'carve': if (m.ok) this.stat.carved++; break;

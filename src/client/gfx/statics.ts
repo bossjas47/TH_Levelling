@@ -5,11 +5,13 @@ import { toonMaterial } from './toon.ts';
 interface One { x: number; y: number; z: number; r: number; row: number; m: Float32Array; far: number; /** กล้องเข้าใกล้กว่านี้ไม่วาด */ near: number; /** ทิศหน้าของชิ้น: ซ่อนเฉพาะตอนกล้องหันไปทางเดียวกัน (ชิ้นอยู่หลังกล้อง) */ nx: number; nz: number; on: boolean }
 interface Kind { mesh: THREE.InstancedMesh; rows: THREE.InstancedBufferAttribute | null; list: One[]; base: number; dirty: boolean }
 
-const mats = new WeakMap<THREE.Texture, { a: THREE.Material; b: THREE.Material }>();
-function matOf(map: THREE.Texture | null) {
-  if (!map) return { a: toonMaterial({ fixed: true }), b: toonMaterial({ fixed: true }) };
-  let m = mats.get(map);
-  if (!m) { m = { a: toonMaterial({ map, fixed: true }), b: toonMaterial({ map, fixed: true, rows: true }) }; mats.set(map, m); }
+const mats = new WeakMap<THREE.Texture, Map<string, THREE.Material>>();
+/** ของตั้งพื้นหรือแขวนที่กินที่แคบ (โคม เสา ป้าย ลัง) โปร่งลงเมื่อกล้องเข้าใกล้ ผนังกับพื้นไม่นับ */
+function slim(g: THREE.BufferGeometry) { if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox!; return Math.hypot(Math.max(-b.min.x, b.max.x), Math.max(-b.min.z, b.max.z)) < 2; }
+function matOf(map: THREE.Texture | null, rows: boolean, small: boolean): THREE.Material {
+  if (!map) return toonMaterial({ fixed: true, small });
+  let l = mats.get(map); if (!l) mats.set(map, (l = new Map()));
+  const k = `${rows}${small}`; let m = l.get(k); if (!m) l.set(k, (m = toonMaterial({ map, fixed: true, rows, small })));
   return m;
 }
 const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), M = new THREE.Matrix4(), ball = new THREE.Sphere();
@@ -23,15 +25,14 @@ export class Statics {
   /** ลงทะเบียนชนิดชิ้น  rows = จำนวนแถวพาเลตของไฟล์ (เปลี่ยนสีรายชิ้นได้) */
   kind(id: string, src: THREE.Mesh, cap: number, rows = 0) {
     if (this.kinds.has(id) || !cap) return;
-    const map = (src.material as THREE.MeshStandardMaterial).map ?? null, m = matOf(map);
-    const g = rows ? src.geometry.clone() : src.geometry;
+    const map = (src.material as THREE.MeshStandardMaterial).map ?? null, g = rows ? src.geometry.clone() : src.geometry;
     let at: THREE.InstancedBufferAttribute | null = null, base = 0;
     if (rows) {
       at = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
       g.setAttribute('iRow', at);
       const uv = g.getAttribute('uv'); base = uv ? Math.floor((1 - uv.getY(0)) * rows) : 0;
     }
-    const mesh = new THREE.InstancedMesh(g, rows ? m.b : m.a, cap);
+    const mesh = new THREE.InstancedMesh(g, matOf(map, !!rows, slim(g)), cap);
     mesh.frustumCulled = false; mesh.count = 0; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.userData.rows = rows; mesh.matrixAutoUpdate = false;
     this.group.add(mesh);

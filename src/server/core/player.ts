@@ -95,8 +95,9 @@ export class Player {
     this.hist.push({ t, x, z });
     if (this.hist.length > 24) this.hist.shift();
   }
+  /** ถูกย้ายที่แล้ว กำลังรอให้เครื่องผู้เล่นตอบจากที่ใหม่ */ hop: { x: number; z: number; at: number } | null = null;
   place(x: number, z: number, yaw = this.yaw) {
-    this.x = x; this.z = z; this.yaw = yaw; this.hist.length = 0;
+    this.x = x; this.z = z; this.yaw = yaw; this.hist.length = 0; this.hop = { x, z, at: 0 };
   }
   /** อยู่ในช่วงโดนตีไม่เข้า ณ เวลา t  คืน 0 ไม่อยู่ 1 อยู่ 2 หลบสมบูรณ์แบบ */
   invAt(t: number): 0 | 1 | 2 {

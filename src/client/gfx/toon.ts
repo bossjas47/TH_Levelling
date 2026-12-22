@@ -125,6 +125,12 @@ float vnoise( vec3 p ) {
 }`;
 
 const FRAG_DISSOLVE = /* glsl */ `
+#ifdef SMALL
+{ // ของชิ้นเล็กที่มาจ่อหน้ากล้อง โปร่งลงจนเห็นข้างหลัง
+  float sk = smoothstep( 3.0, 1.8, 1.0 / gl_FragCoord.w );
+  if ( sk > 0.01 ) { vec2 b = floor( mod( gl_FragCoord.xy, 4.0 ) ); float th = fract( ( b.x * 5.0 + b.y * 7.0 + mod( b.x * b.y, 3.0 ) * 3.0 ) / 16.0 + 0.03 ); if ( th < sk * 0.94 ) discard; }
+}
+#endif
 #ifdef CROWD
 { // ตัวที่อยู่ระหว่างกล้องกับเรา หรือชิดกล้องเกินไป เจาะเป็นลายจุดให้มองทะลุ
   float sd = 1.0 / gl_FragCoord.w, sk = smoothstep( 2.3, 1.1, sd );
@@ -220,7 +226,7 @@ export interface ToonOpts {
   side?: THREE.Side;
   transparent?: boolean;
   /** แผ่นหน้า: ไม่มีช่องสี และสว่างกว่าแสงจริงเล็กน้อยให้ตาอ่านออกในที่มืด */ face?: boolean;
-  /** ของนิ่งในฉาก  rows = เปลี่ยนแถวพาเลตรายชิ้นด้วย attribute iRow */ fixed?: boolean; rows?: boolean;
+  /** ของนิ่งในฉาก  rows = เปลี่ยนแถวพาเลตรายชิ้นด้วย attribute iRow  small = ชิ้นเล็ก โปร่งลงเมื่อชิดกล้อง */ fixed?: boolean; rows?: boolean; small?: boolean;
 }
 
 /** ส่วนแก้ vertex shader สำหรับฝูง: อ่านเมทริกซ์กระดูกจากเท็กซ์เจอร์ตามเฟรมของแต่ละตัว */
@@ -257,6 +263,7 @@ export function toonMaterial(o: ToonOpts = {}): THREE.MeshToonMaterial {
   if (crowd) m.defines = { ...(m.defines ?? {}), CROWD: '' };
   if (o.face) m.defines = { ...(m.defines ?? {}), FACE: '' };
   if (o.fixed) m.defines = { ...(m.defines ?? {}), STATIC: '' };
+  if (o.small) m.defines = { ...(m.defines ?? {}), SMALL: '' };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, toonShared, fx);
     if (o.face) s.uniforms.uUnlit = unlit;
@@ -282,7 +289,7 @@ export function toonMaterial(o: ToonOpts = {}): THREE.MeshToonMaterial {
       .replace('#include <opaque_fragment>', FRAG_OUT)
       .replace('#include <fog_fragment>', FRAG_FOG);
   };
-  m.customProgramCacheKey = () => `toon${crowd ? 'C' : ''}${o.face ? 'F' : ''}${o.fixed ? 'S' : ''}${o.rows ? 'R' : ''}`;
+  m.customProgramCacheKey = () => `toon${crowd ? 'C' : ''}${o.face ? 'F' : ''}${o.fixed ? 'S' : ''}${o.rows ? 'R' : ''}${o.small ? 'N' : ''}`;
   return m;
 }
 
