@@ -36,6 +36,7 @@ export class Ui implements Screen {
   /** ท่าทางแรกของผู้ใช้: เปิดเสียง และเต็มจอบนมือถือ */
   private first() {
     this.g.sound.start(); if (this.woke || !this.g.input.touch) return; this.woke = true; const d = document.documentElement; void d.requestFullscreen?.({ navigationUI: 'hide' }).then(() => (screen.orientation as unknown as { lock?(o: string): Promise<void> }).lock?.('landscape')).catch(() => {}); void navigator.wakeLock?.request('screen').catch(() => {});
+    setTimeout(() => { if (innerHeight > innerWidth) this.toast('หมุนเครื่องเป็นแนวนอนจะเห็นสนามรบกว้างกว่า'); }, 5000);
   }
   private touch() { if (this.pad) return; this.g.input.touch = true; document.body.classList.add('touch'); this.pad = new Pad(this.g, this.hud.keys, () => this.talk(true)); this.hud.root.prepend(this.pad.root); }
 

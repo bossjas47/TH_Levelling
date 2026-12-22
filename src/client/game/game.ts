@@ -274,7 +274,7 @@ export class Game implements Host {
       if (u) {
         const mine = src === this.id, y = u.y + u.hop + (u.meta.hover ?? 0) * 0.6 + u.h * rnd(0.55, 0.85), X = u.x + rnd(-0.3, 0.3) * u.r, Z = u.z + rnd(-0.3, 0.3) * u.r, w = yawTo(u.x - (mine ? me.x : (S ?? this.actor(src))?.x ?? u.x), u.z - (mine ? me.z : (S ?? this.actor(src))?.z ?? u.z));
         if (f & D.heal) { if (n > 0 && this.once(`h${id}`, 500)) fx.heal(u.x, u.y, u.z, undefined, 4); continue; } if (f & D.immune) { if (this.once(`i${id}`, 700)) { fx.word('อมตะ', u.x, y + 0.4, u.z, COL.amber, 1); this.sound.play('guard', u.x, u.z, 0.6); } continue; }
-        fx.number(n, X, y, Z, f & D.dot ? 'dot' : mine ? (f & D.crit ? 'crit' : 'mine') : S ? 'shade' : 'other'); if (f & D.weak && mine && this.once(`w${id}`, 1500)) fx.word('จุดอ่อน', u.x, y + 0.7, u.z, COL.gold, 0.9);
+        if (mine || this.watching || (u.tm !== me.team && (u.x - me.x) ** 2 + (u.z - me.z) ** 2 < 170)) fx.number(n, X, y, Z, f & D.dot ? 'dot' : mine ? (f & D.crit ? 'crit' : 'mine') : S ? 'shade' : 'other', id); if (f & D.weak && mine && this.once(`w${id}`, 1500)) fx.word('จุดอ่อน', u.x, y + 0.7, u.z, COL.gold, 0.9);
         if (mine) { if (f & D.crit) { fx.star(X, y, Z, 1.1, COL.crit); this.sound.play('crit', u.x, u.z, 0.6); } } else if (!(f & D.dot)) { this.units.strike(u, w, 0.15); if (this.once(`f${id}`, 90)) { const a = this.actor(src), c = a?.glow ?? S?.glow ?? COL.white; fx.impact(X, y, Z, w, c, { kind: a ? IMPACT[a.cls] : 'cut', pow: 0.12, glow: u.glow }); } }
         continue;
       }

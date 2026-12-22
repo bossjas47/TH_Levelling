@@ -21,9 +21,9 @@ const EDGE = 0.9;
 type Kind = 'solo' | 'army' | 'team' | 'ffa';
 export const TUNE: Record<Kind, Record<string, [number, number]>> = {
   solo: { assassin: [1, 1.04], boxer: [1.44, 1.41], guardian: [0.96, 1.02], glaive: [1.2, 1.22], ranger: [0.83, 0.85], mystic: [0.88, 0.85], healer: [1.06, 1.08] },
-  army: { assassin: [1.19, 1.23], boxer: [1.43, 1.4], guardian: [1.05, 1.11], glaive: [1.4, 1.43], ranger: [0.82, 0.84], mystic: [0.67, 0.65], healer: [0.81, 0.83] },
-  team: { assassin: [1.13, 1.17], boxer: [1.47, 1.44], guardian: [1.18, 1.25], glaive: [1.2, 1.22], ranger: [0.86, 0.88], mystic: [0.86, 0.83], healer: [0.68, 0.7] },
-  ffa: { assassin: [1.54, 1.59], boxer: [1.65, 1.65], guardian: [0.84, 0.87], glaive: [1.46, 1.5], ranger: [0.57, 0.59], mystic: [0.87, 0.85], healer: [0.89, 0.91] },
+  army: { assassin: [1.21, 1.26], boxer: [1.43, 1.4], guardian: [1.04, 1.1], glaive: [1.4, 1.43], ranger: [0.83, 0.85], mystic: [0.67, 0.65], healer: [0.8, 0.82] },
+  team: { assassin: [1.14, 1.18], boxer: [1.44, 1.41], guardian: [1.25, 1.32], glaive: [1.21, 1.24], ranger: [0.85, 0.87], mystic: [0.86, 0.83], healer: [0.65, 0.67] },
+  ffa: { assassin: [1.62, 1.67], boxer: [1.81, 1.81], guardian: [0.84, 0.87], glaive: [1.55, 1.59], ranger: [0.5, 0.52], mystic: [0.82, 0.8], healer: [0.87, 0.89] },
 };
 /** ทุกคนเลเวล 60 ของเกรดเดียวกัน แต่ยังคงสัดส่วนแต้มที่อัป สาย และสกิลติดตัวของตัวเอง */
 function fair(h: Hero, kind: Kind): Derived {
