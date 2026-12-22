@@ -1,0 +1,70 @@
+{
+ "height": 4.5,
+ "radius": 0.8,
+ "eye": 3.76,
+ "walkSpeed": 4.4,
+ "boss": true,
+ "attacks": {
+  "fan": {
+   "dur": 2.07,
+   "hit": [
+    1.1
+   ],
+   "shape": "arc",
+   "range": 4.6,
+   "arc": 180,
+   "lunge": 0.9
+  },
+  "leafstorm": {
+   "dur": 2.17,
+   "hit": [
+    1.13
+   ],
+   "shape": "projectile",
+   "speed": 14,
+   "count": 5,
+   "spread": 60,
+   "range": 18,
+   "radius": 1.0
+  },
+  "roots": {
+   "dur": 2.77,
+   "hit": [
+    1.17
+   ],
+   "shape": "aoe",
+   "range": 14,
+   "count": 9,
+   "delay": 0.9,
+   "radius": 2.0
+  },
+  "lullaby": {
+   "dur": 3.0,
+   "hit": [
+    1.53
+   ],
+   "shape": "circle",
+   "range": 8,
+   "radius": 8
+  },
+  "bloom": {
+   "dur": 2.5,
+   "hit": [
+    1.23
+   ],
+   "shape": "summon",
+   "what": "kongkoi",
+   "count": 3
+  },
+  "glide": {
+   "dur": 2.43,
+   "hit": [
+    1.03
+   ],
+   "shape": "charge",
+   "range": 13,
+   "width": 2.6,
+   "time": 0.6
+  }
+ }
+}

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Collider } from '../../shared/collide.ts';
 import { angDiff, clamp } from '../../shared/rng.ts';
 import type { Fx } from '../fx/fx.ts';
+import { toonShared } from '../gfx/toon.ts';
 import type { Stage } from './stage.ts';
 
 /** จุดนี้มีของทึบบังหรือไม่ (คิดความสูงด้วย) */
@@ -21,7 +22,7 @@ export function solidAt(col: Collider, x: number, y: number, z: number, pad: num
 export class CamRig {
   yaw = 0; pitch = 0.24; /** ระยะที่ผู้เล่นตั้งไว้ */ dist = 5.4; sens = 1; invert = 1;
   /** ใช้ตอนฉากพิเศษ: กล้องไม่ฟังเมาส์ */ hold: { yaw?: number; pitch?: number; dist?: number; up?: number; side?: number } | null = null; private back: number | null = null;
-  private cur = 5.4; private focus = new THREE.Vector3(); private ready = false; private idle = 0; private t = 0; private fov = 58; kick = 0; private up = 1.5; private side = 0.42; private sideK = 0.42;
+  private cur = 5.4; private focus = new THREE.Vector3(); private p = new THREE.Vector3(); private ready = false; private idle = 0; private t = 0; private fov = 58; kick = 0; private up = 1.5; private side = 0.42; private sideK = 0.42;
   constructor(readonly cam: THREE.PerspectiveCamera) {}
   snap(yaw: number) { this.back = null; this.yaw = yaw; this.pitch = 0.24; this.ready = false; }
   look(dx: number, dy: number) { if (dx || dy) this.idle = 0; this.yaw -= dx * this.sens; this.pitch = clamp(this.pitch + dy * this.sens * this.invert, -0.42, 1.25); }
@@ -45,5 +46,7 @@ export class CamRig {
     c.up.set(0, 1, 0); c.lookAt(this.focus.x + rx, this.focus.y + dy * 0.1, this.focus.z + rz); if (q > 0.0005) { c.rotateX(n(41) * q * 0.035); c.rotateY(n(37) * q * 0.035); c.rotateZ(n(29) * q * 0.03); c.position.x += n(47) * q * 0.12; c.position.y += n(43) * q * 0.12; }
     // จอหนังใหญ่: พุ่งเข้าหาเงาทันที แล้วค่อยถอยกลับ
     this.kick *= Math.exp(-dt * 7); const pop = fx.framing, F = pop ? 36 : 58 + (o.fast ?? 0) * 5 - this.kick * 7; if (Math.abs(F - this.fov) > 0.02) { this.fov += (F - this.fov) * Math.min(1, dt * (pop ? 30 : 6)); const wide = c.aspect < 1 ? 14 : 0; c.fov = this.fov + wide; c.updateProjectionMatrix(); }
+    // ให้ชั้นวาดรู้ว่าเราอยู่ตรงไหนของจอ จะได้เจาะตัวใหญ่ที่มาบัง
+    c.updateMatrixWorld(); this.p.set(me.x, me.y + 1.05, me.z).applyMatrix4(c.matrixWorldInverse); const z = -this.p.z, R = toonShared.uRes.value; if (z > 1.6) { this.p.applyMatrix4(c.projectionMatrix); toonShared.uSee.value.set((this.p.x * 0.5 + 0.5) * R.x, (this.p.y * 0.5 + 0.5) * R.y, z, (R.y * 0.95) / (z * Math.tan((c.fov * Math.PI) / 360))); } else toonShared.uSee.value.w = 0;
   }
 }

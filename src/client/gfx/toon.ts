@@ -22,6 +22,8 @@ export const toonShared = {
   /** 0..1 ภาพทั้งจอกลายเป็นจอหนังใหญ่: ฉากเป็นผ้าย้อนแสง ตัวละครเป็นเงาฉลุ */
   uTheatre: { value: 0 },
   uRes: { value: new THREE.Vector2(1280, 720) },
+  /** มองทะลุตัวใหญ่ที่มาบังเรา: จุดกลางตัวบนจอ (พิกเซล) ความลึก รัศมี (0 = ปิด) */
+  uSee: { value: new THREE.Vector4() },
   /** แสงวาบจากสกิล 4 ดวง: ตำแหน่ง+รัศมี / สี */
   uFlareP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
   uFlareC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
@@ -97,7 +99,7 @@ ${CLOTH}
   uniform float uUnlit;
 #endif
 #ifdef CROWD
-  varying vec4 vFx; varying vec3 vAura; varying float vScale;
+  varying vec4 vFx; varying vec3 vAura; varying float vScale; uniform vec4 uSee;
   #define FX_FLASH vFx.x
   #define FX_SHADOW vFx.y
   #define FX_DISSOLVE vFx.z
@@ -123,6 +125,13 @@ float vnoise( vec3 p ) {
 }`;
 
 const FRAG_DISSOLVE = /* glsl */ `
+#ifdef CROWD
+{ // ตัวที่อยู่ระหว่างกล้องกับเรา หรือชิดกล้องเกินไป เจาะเป็นลายจุดให้มองทะลุ
+  float sd = 1.0 / gl_FragCoord.w, sk = smoothstep( 2.3, 1.1, sd );
+  if ( uSee.w > 0.0 && sd < uSee.z - 0.7 ) sk = max( sk, smoothstep( 1.0, 0.45, length( ( gl_FragCoord.xy - uSee.xy ) * vec2( 1.0, 0.75 ) ) / uSee.w ) * smoothstep( uSee.z - 0.7, uSee.z - 1.5, sd ) );
+  if ( sk > 0.01 ) { vec2 b = floor( mod( gl_FragCoord.xy, 4.0 ) ); float th = fract( ( b.x * 5.0 + b.y * 7.0 + mod( b.x * b.y, 3.0 ) * 3.0 ) / 16.0 + 0.03 ); if ( th < sk * 0.9 ) discard; }
+}
+#endif
 float dz = FX_DISSOLVE; float dzEdge = 0.0;
 if ( dz > 0.001 ) {
   float nz = vnoise( vRest * 9.0 / FX_SCALE ) * 0.7 + vnoise( vRest * 23.0 / FX_SCALE ) * 0.3;
@@ -283,7 +292,7 @@ export function outlineMaterial(o: { crowd?: ToonOpts['crowd']; fx?: FxUniforms;
   const crowd = o.crowd;
   m.defines = { ...(m.defines ?? {}), OUTLINE: '', ...(crowd ? { CROWD: '' } : {}) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, fx, { uTheatre: toonShared.uTheatre, uRes: toonShared.uRes, uWidth: outlineShared.uWidth, uTime: toonShared.uTime, uRim: toonShared.uRim, uPierce: toonShared.uPierce, uGlowGain: toonShared.uGlowGain, uGlossTint: toonShared.uGlossTint });
+    Object.assign(s.uniforms, fx, { uTheatre: toonShared.uTheatre, uSee: toonShared.uSee, uRes: toonShared.uRes, uWidth: outlineShared.uWidth, uTime: toonShared.uTime, uRim: toonShared.uRim, uPierce: toonShared.uPierce, uGlowGain: toonShared.uGlowGain, uGlossTint: toonShared.uGlossTint });
     if (crowd) {
       s.uniforms.uBones = crowd.tex;
       s.uniforms.uBoneCount = { value: crowd.bones };
