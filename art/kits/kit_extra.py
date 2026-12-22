@@ -615,13 +615,13 @@ def crests(p, x0, x1, z, s, n, slot, y=-0.01, c=1.0, mx=False, skip=()):
             crest(p, x0 + (x1 - x0) * (i + 0.5) / n, z, s, slot, y, c * (1.0 if i % 2 else 0.85), mx)
 
 
-def merlon(p, x, z, w, h, slot, edge, y0=-0.10, y1=0.18, c=1.0, cut=None):
-    """ใบบังกำแพงเมืองยอดแหลมโค้ง (~19 tris)  cut = บิ่นยอด"""
+def merlon(p, x, z, w, h, slot, edge, y0=-0.10, y1=0.18, c=1.0, cut=None, sides=True):
+    """ใบบังกำแพงเมืองยอดแหลมโค้ง (~19 tris)  cut = บิ่นยอด  sides = False: แผ่นหน้าอย่างเดียว (7 tris)"""
     o = [(-0.5, 0.0), (0.5, 0.0), (0.5, 0.42), (0.42, 0.62), (0.18, 0.78), (0.0, 1.0), (-0.18, 0.78), (-0.42, 0.62), (-0.5, 0.42)]
     if cut:
         o = [q for i, q in enumerate(o) if i not in cut]
     P = [(x + a * w, z + b * h) for a, b in o]
-    p.prism(P, y0, y1, slot, edge, skip=(0,), c=c)
+    p.prism(P, y0, y1, slot, edge, skip=(0,), c=c, sides=sides)
 
 
 def bricks(p, x0, x1, z0, z1, n, slots, y=0.0, bw=0.44, bh=0.17, d=0.014, c=(0.75, 1.2), avoid=None, hole=None):

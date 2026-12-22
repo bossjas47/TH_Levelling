@@ -207,7 +207,7 @@ def crown_(p, mer=((-0.88, 1.18, 1.05, None), (0.88, 1.18, 1.05, None)), skip=()
     p.profile(UP, [-UX, UX], BRICK, 0.9)
     bricks(p, -1.7, 1.7, 4.55, 5.75, bn, (BRICKL, BRICKD, BRICKL), 0.012, 0.52, 0.20, 0.016)
     for x, w, h, cut in mer:
-        merlon(p, x, H - 0.05, w, h, BRICK, STN, -0.12, 0.16, 1.0, cut)
+        merlon(p, x, H - 0.22, w, h + 0.17, BRICK, STN, -0.12, 0.16, 1.0, cut)
 
 
 def plinth(p, X=(-1.9, 0.0, 1.9), c=0.95):
@@ -768,7 +768,7 @@ def acrown(p, x0=-AUX, x1=AUX, mer=((-1.24, 1.72, 1.65, None), (1.24, 1.72, 1.65
     if bn:
         bricks(p, x0 + 0.2, x1 - 0.2, 8.3, 9.8, bn, (BRICKL, BRICKD, BRICKL), 0.0, 0.72, 0.28, 0.022)
     for x, w, h, cut in mer:
-        merlon(p, x, AH - 0.06, w, h, BRICK, STN, -0.13, 0.20, 1.0, cut)
+        merlon(p, x, AH - 0.26, w, h + 0.20, BRICK, STN, -0.13, 0.20, 1.0, cut, sides=False)          # ไม่มีขอบหนา มองจากทางเดินหลังกำแพงจึงไม่เห็นเศษลอย
 
 
 def banner(p, x, z, w, L, y=-0.20, c=1.0, n=2, m=3, crestc=0.9):
