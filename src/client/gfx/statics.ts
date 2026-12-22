@@ -18,6 +18,7 @@ export class Statics {
   readonly group = new THREE.Group();
   private kinds = new Map<string, Kind>();
   /** ตัวคูณระยะมองเห็นตามคุณภาพภาพ */ far = 1;
+  /** ไกลกว่านี้หมอกทึบแล้ว */ max = 1e9;
 
   /** ลงทะเบียนชนิดชิ้น  rows = จำนวนแถวพาเลตของไฟล์ (เปลี่ยนสีรายชิ้นได้) */
   kind(id: string, src: THREE.Mesh, cap: number, rows = 0) {
@@ -56,7 +57,7 @@ export class Statics {
       let n = 0;
       for (const o of k.list) {
         if (!o.on) continue;
-        const F = o.far * this.far + o.r, d = (o.x - cx) ** 2 + (o.y - cy) ** 2 + (o.z - cz) ** 2;
+        const F = Math.min(this.max, o.far * this.far) + o.r, d = (o.x - cx) ** 2 + (o.y - cy) ** 2 + (o.z - cz) ** 2;
         if (d > F * F) continue;
         ball.center.set(o.x, o.y, o.z); ball.radius = o.r;
         if (!fr.intersectsSphere(ball)) continue;

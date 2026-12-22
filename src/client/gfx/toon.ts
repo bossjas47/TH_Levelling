@@ -160,6 +160,8 @@ const FRAG_OUT = /* glsl */ `
     rim *= 0.25;
   #endif
   outgoingLight += uRim * rim * ( 0.34 + 0.9 * diffuseColor.rgb );
+  // ผิวธรรมดาสว่างสุดแค่ขาวกระดาษ เหลือความจ้าไว้ให้ของเรืองแสงจริง ๆ
+  float ml = max( outgoingLight.r, max( outgoingLight.g, outgoingLight.b ) ); if ( ml > 0.72 ) outgoingLight *= ( 0.72 + 0.26 * ( 1.0 - exp( -( ml - 0.72 ) * 2.4 ) ) ) / ml;
   outgoingLight = mix( outgoingLight, diffuseColor.rgb * uGlowGain, glowSlot );
   if ( FX_SHADOW > 0.001 ) {
     // ผืนหนังทึบ + แสงลอดลายฉลุ + ขอบเรืองสีประจำตัวเจ้าของ

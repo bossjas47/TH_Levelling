@@ -134,7 +134,7 @@ void main() {
     c = mix( c, mix( vec3( 0.120, 0.098, 0.094 ), vec3( 0.150, 0.126, 0.112 ), step( 0.55, W1.x ) ) * ( 1.0 - 0.4 * W1.y - 0.18 * wave ), wm );
     // ลานหิน: แผ่นใหญ่ทแยง
     float sm = inside( stone ); vec2 dp = vec2( p.x + p.y, p.x - p.y ) * 0.70711; vec2 S1 = tile( dp, 1.5, 0.022 );
-    vec3 sc = mix( vec3( 0.130, 0.116, 0.122 ), vec3( 0.166, 0.146, 0.138 ), S1.x * 0.8 + 0.2 * blot ) * ( 1.0 - 0.45 * S1.y );
+    vec3 sc = mix( vec3( 0.084, 0.074, 0.086 ), vec3( 0.118, 0.102, 0.102 ), S1.x * 0.7 + 0.3 * blot ) * ( 1.0 - 0.45 * S1.y );
     float ringL = smoothstep( 0.16, 0.10, abs( stone + 0.55 ) ); sc = mix( sc, vec3( 0.24, 0.17, 0.085 ), ringL * 0.8 );
     c = mix( c, sc, sm );
     // ผิวถนน + ขอบปูน
@@ -201,7 +201,7 @@ void main() {
   float fr = 0.12 + 0.88 * pow( 1.0 - clamp( -V.y, 0.0, 1.0 ), 3.0 );
   vec3 c = mix( vec3( 0.006, 0.018, 0.030 ), vec3( 0.012, 0.040, 0.050 ), smoothstep( -4.0, 0.0, d ) );
   c += skyRef( R ) * fr * 0.9;
-  float rip = smoothstep( 0.035, 0.0, abs( m - 0.5 ) ) * smoothstep( 90.0, 20.0, vZ ); c += rip * vec3( 0.10, 0.13, 0.22 );
+  float rip = smoothstep( 0.020, 0.0, abs( m - 0.5 ) ) * smoothstep( 0.44, 0.60, n ) * smoothstep( 80.0, 16.0, vZ ); c += rip * vec3( 0.08, 0.11, 0.20 );
   float foam = smoothstep( 0.55, 0.62, sin( d * 3.4 + uTime * 1.1 + n * 7.0 ) * 0.5 + 0.5 ) * smoothstep( -1.7, -0.2, d ) * smoothstep( 0.45, 0.6, m + 0.1 ); c += foam * vec3( 0.13, 0.15, 0.20 );
   c += poolRaw( p ) * uPoolGain * ( 0.10 + 0.55 * rip );
   gl_FragColor = vec4( finish( c, vZ ), 1.0 );

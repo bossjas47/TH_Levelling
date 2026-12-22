@@ -659,14 +659,16 @@ def inset_each(o, ds):
     return [tuple(q) for q in out]
 
 
-def slab(p, o, slot, z=0.0, gap=0.03, bev=0.0, depth=0.03, edge=None, c=1.0, cb=0.5, lim=None):
+def slab(p, o, slot, z=0.0, gap=0.03, bev=0.0, depth=0.03, edge=None, c=1.0, cb=0.5, lim=None, only=None):
     """แผ่นพื้นรูป o (x, y) หดขอบ gap/2 ให้เห็นร่อง  bev > 0 = ขอบเอียงลงไป depth (2 tris ต่อขอบ)
-    lim = ครึ่งกว้างของแผ่น 4 ม.: ขอบที่อยู่ริมแผ่นไม่ต้องลบเหลี่ยม (เส้นตารางจะไม่เด่น)  ใช้นอก floor()"""
+    lim = ครึ่งกว้างของแผ่น 4 ม.: ขอบที่อยู่ริมแผ่นไม่ต้องลบเหลี่ยม (เส้นตารางจะไม่เด่น)  only = ลบเหลี่ยมเฉพาะขอบเหล่านี้  ใช้นอก floor()"""
     o = ccw(o)
     n = len(o)
 
     def rim(i):
         (xa, ya), (xb, yb) = o[i], o[(i + 1) % n]
+        if only is not None and i not in only:
+            return True
         return lim is not None and any(abs(abs(u) - lim) < 1e-6 and abs(u - v) < 1e-6 for u, v in ((xa, xb), (ya, yb)))
     q = inset_each(o, [gap / 2] * n)
     t = inset_each(o, [gap / 2 + (0 if rim(i) else bev) for i in range(n)]) if bev else q
@@ -677,6 +679,13 @@ def slab(p, o, slot, z=0.0, gap=0.03, bev=0.0, depth=0.03, edge=None, c=1.0, cb=
             j = (i + 1) % n
             if not rim(i):
                 p.poly([(*q[i], z - depth), (*q[j], z - depth), (*t[j], z), (*t[i], z)], slot if edge is None else edge, [k * cb, k * cb, k, k])
+
+
+def sector(r0, r1, a0, a1, n=1, n0=None):
+    """แผ่นวงแหวน (x, y) ทวนเข็ม มุมเป็นองศา  a0, a1 = เลขเดียว หรือ (มุมที่ขอบใน, มุมที่ขอบนอก)"""
+    i0, o0 = a0 if hasattr(a0, "__len__") else (a0, a0)
+    i1, o1 = a1 if hasattr(a1, "__len__") else (a1, a1)
+    return arcpts(0, 0, r1, o0, o1, n) + arcpts(0, 0, r0, i1, i0, n if n0 is None else n0)
 
 
 # ================================================================ ของประกอบ
@@ -715,6 +724,65 @@ def ring(p, r0, r1, seg, slot, y=0.0, c=1.0, a0=0.0, a1=360.0, c1=None):
         q = [(r1 * math.cos(a), r1 * math.sin(a)), (r1 * math.cos(b), r1 * math.sin(b)), (r0 * math.cos(b), r0 * math.sin(b)), (r0 * math.cos(a), r0 * math.sin(a))]
         p.poly([(x, y, z) for x, z in q], slot, [c1, c1, c, c])
     return full
+
+
+def chunk(p, x, y, z, r, h, slot, n=6, rz=None, tilt=0.0, c=(0.6, 1.0), top=None, squash=1.0):
+    """ก้อนปูน/หินแตกเหลี่ยม (n*3 - 2 tris ไม่มีก้น)"""
+    q = p.rng
+    a0 = q.uniform(0, TAU) if rz is None else math.radians(rz)
+    with p.at(x, y, z, ry=tilt):
+        lo = [(r * q.uniform(0.85, 1.12) * math.cos(a0 + TAU * i / n), r * squash * q.uniform(0.85, 1.12) * math.sin(a0 + TAU * i / n)) for i in range(n)]
+        k, dx, dy = q.uniform(0.62, 0.82), q.uniform(-0.1, 0.1) * r, q.uniform(-0.1, 0.1) * r
+        hi = [(u * k + dx, v * k + dy, h * q.uniform(0.82, 1.08)) for u, v in lo]
+        zt = sum(t[2] for t in hi) / n
+        hi = [(u, v, zt + (w - zt) * 0.5) for u, v, w in hi]
+        for i in range(n):
+            j = (i + 1) % n
+            p.poly([(*lo[i], 0), (*lo[j], 0), hi[j], hi[i]], slot, [c[0], c[0], c[1] * 0.9, c[1] * 0.9])
+        p.poly(hi, slot if top is None else top, c[1])
+
+
+def crate(p, w, d, h, slot, n=3, inner=18, fill_=None, c=1.0, gap=0.28):
+    """ลังไม้/ลังพลาสติก: กล่องในสีเข้ม + ซี่ไม้ลอยหน้า (10 + 8n tris) ฐานอยู่ที่ z=0"""
+    p.box(-w / 2 + 0.015, w / 2 - 0.015, -d / 2 + 0.015, d / 2 - 0.015, 0, h * 0.90, inner, skip="d", c=0.8, t=inner if fill_ is None else fill_)
+    ph = h / n
+    for i in range(n):
+        a, b = i * ph + ph * gap * 0.5, (i + 1) * ph - ph * gap * 0.5
+        k = c * p.rng.uniform(0.82, 1.05)
+        for q in (((-w / 2, -d / 2), (w / 2, -d / 2)), ((w / 2, -d / 2), (w / 2, d / 2)), ((w / 2, d / 2), (-w / 2, d / 2)), ((-w / 2, d / 2), (-w / 2, -d / 2))):
+            p.poly([(*q[0], a), (*q[1], a), (*q[1], b), (*q[0], b)], slot, k)
+
+
+def stool(p, slot, s=0.17, h=0.46, n=1, c=1.0, inner=18):
+    """เก้าอี้พลาสติกทรงสอบเว้าขา ซ้อนกัน n ตัว (~36 + 10 ต่อตัวที่ซ้อน)"""
+    a, b = s * 1.28, s
+    for i in range(4):
+        with p.at(rz=90 * i):
+            p.poly([(-a, -a, 0), (-a * 0.56, -a, 0), (-b * 0.52, -b * 1.05, h * 0.66), (b * 0.52, -b * 1.05, h * 0.66), (a * 0.56, -a, 0), (a, -a, 0), (b, -b, h), (-b, -b, h)], slot, [0.6 * c, 0.6 * c, 0.85 * c, 0.85 * c, 0.6 * c, 0.6 * c, c, c])
+            p.poly([(-a * 0.93, -a * 0.90, 0), (a * 0.93, -a * 0.90, 0), (b * 0.9, -b * 0.90, h * 0.9), (-b * 0.9, -b * 0.90, h * 0.9)], inner, 0.7)
+    for k in range(1, n):
+        z = h + 0.075 * (k - 1)
+        for i in range(4):
+            with p.at(rz=90 * i + 2 * k):
+                p.poly([(-b * 1.10, -b * 1.10, z - 0.012), (b * 1.10, -b * 1.10, z - 0.012), (b, -b, z + 0.075), (-b, -b, z + 0.075)], slot, [0.55 * c, 0.55 * c, c, c])
+    z = h + 0.075 * (n - 1)
+    p.poly([(-b, -b, z), (b, -b, z), (b, b, z), (-b, b, z)], slot, c)
+    p.poly([(-b * 0.35, -b * 0.35, z + 0.004), (b * 0.35, -b * 0.35, z + 0.004), (b * 0.35, b * 0.35, z + 0.004), (-b * 0.35, b * 0.35, z + 0.004)], inner, 0.8)
+
+
+def canopy(p, r, rise, n, slots, val=0.16, mid=0.6, under=None, uc=0.45, ph=0.0, miss=(), c=1.0):
+    """ร่มตลาด: กลีบลายสลับสองช่วงโค้ง + ระบายชาย + ใต้ร่ม (~n*6 tris) ขอบร่มที่ z=0"""
+    P = lambda q, i, z: (q * math.cos(ph + TAU * i / n), q * math.sin(ph + TAU * i / n), z)          # noqa: E731
+    for i in range(n):
+        if i in miss:
+            continue
+        s = slots[i % len(slots)]
+        p.poly([P(r, i, 0), P(r, i + 1, 0), P(r * mid, i + 1, rise * 0.62), P(r * mid, i, rise * 0.62)], s, [c, c, c * 0.92, c * 0.92])
+        p.poly([P(r * mid, i, rise * 0.62), P(r * mid, i + 1, rise * 0.62), (0, 0, rise)], s, c * 0.9)
+        if val:
+            m = np.asarray(P(r * 1.01, i + 0.5, -val))
+            p.poly([P(r, i, 0), tuple(m), P(r, i + 1, 0)], s, c * 0.75, two=True)
+        p.poly([P(r, i + 1, -0.012), P(r, i, -0.012), (0, 0, rise * 0.86)], s if under is None else under, uc if under is None else [uc * 0.35, uc * 0.35, uc])
 
 
 GLYPHS = [                                                     # เครื่องหมายคิดเอง ไม่ใช่ตัวอักษรภาษาใด: เส้นหัก (x, z, ...) ในกรอบสูง 1 กว้าง ~0.8 + จุด (x, z, r)

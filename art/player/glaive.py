@@ -7,7 +7,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import A, BONES, HU, P, S, T, body, boots, pelvis, skirt, sole, trouser, tw  # noqa: E402
-from boxer import F, SC, Fighter, at, cast, crease, deg, frames, limb, mix, ribbon, sheet, unypr, wrap  # noqa: E402,F401
+from boxer import F, SC, Fighter, at, cast, crease, deg, frames, limb, mix, ribbon, sheet, wrap  # noqa: E402,F401
 import kit  # noqa: E402
 
 KK = A.K
@@ -41,7 +41,7 @@ def coat(m, tor, bt):
     """โค้ตส่วนตัว: พาดจากซอกคอซ้ายเฉียงลงเอวขวาทั้งหน้าและหลัง ปกหนาสีผ้ารอง"""
     th = np.array([0, 20, 40, 58, 72, 84, 95, 108, 124, 142, 162, 184, 206, 224, 240, 253, 265, 276, 288, 304, 322, 341], float)
     top = lambda t: np.interp(t % 360, [0, 60, 74, 86, 100, 124, 150, 184, 212, 236, 256, 272, 286, 300, 360], [2.0, 2.0, 1.72, 1.34, 0.98, 0.62, 0.36, 0.17, 0.34, 0.60, 0.95, 1.32, 1.72, 2.0, 2.0])
-    lay = [(0.0, 0.034), (0.16, 0.026), (0.36, 0.022), (0.58, 0.021), (0.80, 0.022), (0.81, 0.037), (0.975, 0.041), (1.0, 0.034), (1.0, 0.004)]
+    lay = [(0.0, 0.034), (0.16, 0.026), (0.36, 0.022), (0.55, 0.021), (0.72, 0.022), (0.73, 0.037), (0.965, 0.042), (1.0, 0.034), (1.0, 0.004)]
     rows = [((lambda t, v=v: 0.998 + 0.302 * np.minimum(v * top(t), 1)), (lambda t, v=v: 61 * np.maximum(0, v * top(t) - 1))) for v, _ in lay]
     G, W = wrap(tor, rows, th, [g for _, g in lay])
     m.add(sheet(G, 5, 0, closed=True, W=W, fs=lambda i, j: 7 if i == 5 else (8 if i == 4 else (21 if i > 5 else (6 if 4 <= j <= 10 and i > 0 else 5)))))
@@ -73,10 +73,12 @@ def skirts(m, bt):
         ch.fslot[r * seg] = ch.fslot[r * seg + seg - 1] = 7
     m.add(ch)
     V, W = ch.v[:n].reshape(rows + 1, seg + 1, 3).copy(), {k: w[:n] for k, w in ch.w.items()}
-    arcs = [(4.05 - 2.05 * math.cos(math.radians(a)) * 1.0, 9 + 2.75 * math.sin(math.radians(a))) for a in (-150, -110, -60, 0, 50, 90)]
     ctr = np.stack([[0, 0, z] for z in V[:, 0, 2]])
-    m.add(crease(V, W, arcs, (0.004, 0.050, 0.072, 0.070, 0.040, 0.003), 21, ctr, 0.006, 15))
-    m.add(crease(V, W, [(1.75, 11.6), (4.0, 9.3), (6.5, 6.9)], (0.004, 0.022, 0.020, 0.004), 24, ctr, 0.008, 9))
+    arcs = [(4.1 - 2.15 * math.cos(math.radians(a)), 9 + 2.9 * math.sin(math.radians(a))) for a in (-168, -130, -84, -38, 8, 50, 84)]
+    m.add(crease(V, W, arcs, (0.004, 0.044, 0.078, 0.088, 0.078, 0.044, 0.003), 21, ctr, 0.006, 17))
+    m.add(crease(V, W, [(1.55, 11.9), (4.0, 9.3), (6.7, 6.6)], (0.004, 0.026, 0.024, 0.004), 24, ctr, 0.009, 9))
+    for j, r0, w in ((1.6, 2.2, 0.020), (3.4, 3.6, 0.015), (4.9, 1.6, 0.022), (13.0, 1.6, 0.022), (14.7, 3.8, 0.015), (16.4, 2.4, 0.020)):       # รอยพับยาวจากชาย
+        m.add(crease(V, W, [(7.0, j), (4.6, j + (0.18 if j < 9 else -0.18)), (r0, j)], (w, w * 0.8, 0.001), 6, ctr, 0.005, 7))
 
 
 def pauldron(m, bt):
@@ -102,11 +104,11 @@ def pauldron(m, bt):
                 m.add(crease(G, W, [(0.6, 5), (2.2, (j0 + 5) / 2), (3.9, j0)], (0.010, 0.016, 0.010), 21, C, 0.004, 5))
             m.add(crease(G, W, [(2.0, 1.2), (2.7, 3.0), (2.9, 5.0), (2.7, 7.0), (2.0, 8.8)], (0.003, 0.012, 0.014, 0.012, 0.003), 24, C, 0.006, 9))
     loc = lambda o, f, z: a + R @ np.array([o * g, f * g, z])
-    tusk = [loc(0.118, 0, 0.002), loc(0.176, 0, -0.004), loc(0.236, 0, -0.050), loc(0.262, 0, -0.128), loc(0.250, 0, -0.196)]
+    tusk = [loc(0.150, 0, 0.036), loc(0.205, 0, 0.070), loc(0.270, 0, 0.082), loc(0.335, 0, 0.052), loc(0.385, 0, -0.004)]
     bn = {"shoulder.L": 0.82, "upperarm.L": 0.18}
-    m.add(S.pipe(tusk, (0.030, 0.029, 0.024, 0.015, 0.003), 19, 7, 9), bone=bn)
+    m.add(S.pipe(tusk, (0.034, 0.033, 0.027, 0.017, 0.003), 19, 7, 9), bone=bn)
     q = np.stack([S.catmull(tusk, 9)[i] for i in (1, 2)])
-    m.add(S.pipe([q[0], q[0] * 0.5 + q[1] * 0.5], (0.036, 0.034), 21, 7, 2), bone=bn)
+    m.add(S.pipe([q[0], q[0] * 0.5 + q[1] * 0.5], (0.041, 0.039), 21, 7, 2), bone=bn)
 
 
 def legs(m, bt):
@@ -135,14 +137,15 @@ def waist(m, tor, bt):
     # แขนเสื้อผูกเอว
     k = tw(bt, 1.0)[0] + 0.048
     s = S.Sculpt(5, voxel=0.0125, adapt=0.4)
-    s.add(S.ell((-k + 0.012, -0.050, 1.005), (0.034, 0.036, 0.034)), 0.008, "hips")
-    s.add(S.ell((-k + 0.004, 0.006, 1.022), (0.026, 0.052, 0.030), (18, 0, 0)), 0.010, "hips")
-    s.add(S.ell((-k + 0.030, -0.092, 1.014), (0.030, 0.044, 0.028), (-20, 0, -24)), 0.010, "hips")
-    m.sculpt(s, tris=190, field=False)
+    s.add(S.ell((-k + 0.004, -0.040, 1.004), (0.044, 0.044, 0.044)), 0.008, "hips")
+    s.add(S.ell((-k - 0.006, 0.034, 1.030), (0.034, 0.066, 0.040), (22, 0, 0)), 0.010, "hips")
+    s.add(S.ell((-k + 0.026, -0.104, 1.022), (0.036, 0.054, 0.036), (-24, 0, -24)), 0.010, "hips")
+    m.sculpt(s, tris=210, field=False)
     fs = lambda n: (lambda i, j: 21 if i == n - 3 else (7 if i == n - 2 else 5))
     tail = ("hips", "coat1", "coat2")
-    m.add(ribbon([(-k, -0.030, 1.000), (-k - 0.040, 0.000, 0.900), (-k - 0.066, 0.030, 0.740), (-k - 0.090, 0.064, 0.560), (-k - 0.122, 0.090, 0.420)], (0.060, 0.092, 0.110, 0.128, 0.150), 5, out=(-1, 0, 0.1), n=11, bones=tail, side=[(0.1, 1, 0), (0.2, 1, 0), (-0.1, 1, 0), (0.25, 1, 0)], cup=0.20, lining=7, fs=fs(11)))
-    m.add(ribbon([(-k + 0.004, -0.060, 0.998), (-k - 0.036, -0.072, 0.920), (-k - 0.050, -0.078, 0.810), (-k - 0.066, -0.070, 0.690)], (0.052, 0.080, 0.096, 0.112), 5, out=(-1, -0.3, 0.1), n=8, bones=("hips", "thigh.R"), side=(0.35, 1, 0), cup=0.20, lining=7, fs=fs(8)))
+    ox = lambda z, e=0.030: -(tw(bt, max(z, 0.85))[0] + 0.034 + 0.225 * max(0, (1.012 - z) / 0.76) ** 1.15 + e)
+    m.add(ribbon([(-k, -0.020, 1.000), (ox(0.900), 0.010, 0.900), (ox(0.740), 0.040, 0.740), (ox(0.560, 0.036), 0.070, 0.560), (ox(0.410, 0.040), 0.100, 0.410)], (0.070, 0.116, 0.142, 0.170, 0.200), 5, out=(-1, 0, 0.1), n=11, bones=tail, side=[(0.1, 1, 0), (0.2, 1, 0), (-0.1, 1, 0), (0.25, 1, 0)], cup=0.16, lining=7, fs=fs(11)))
+    m.add(ribbon([(-k + 0.004, -0.060, 0.998), (ox(0.910), -0.086, 0.910), (ox(0.790), -0.100, 0.790), (ox(0.660), -0.104, 0.660)], (0.060, 0.098, 0.120, 0.144), 5, out=(-1, -0.3, 0.1), n=8, bones=("hips", "thigh.R"), side=(0.35, 1, 0), cup=0.16, lining=7, fs=fs(8)))
     # พู่เชือกหน้าเอวซ้าย
     for x, l in ((0.066, 0.190), (0.096, 0.130)):
         yy = y + 0.006 + (x - 0.066) * 0.8
@@ -206,26 +209,60 @@ def weapons(m):
 
 # ---------------------------------------------------------------- จับสองมือ
 class Polearm(Fighter):
-    """ง้าวสองมือ: ช่อง rh = จุดที่มือขวากำด้าม (ไม่ใช่ข้อมือ) rw = ทิศด้ามไปทางใบ ge = ทิศคม gs = ระยะมือซ้ายตามด้าม (ลบ = ทางปลายด้าม)
-    มือซ้ายคำนวณจากมือขวาทุกเฟรม เลื่อนตามด้ามเองเมื่อเอื้อมไม่ถึง  พู่ใบง้าวแกว่งด้วยกระดูก prop.R"""
-    REACH = (-0.60, -0.17)
+    """ง้าวสองมือ  ช่องของมือขวาหมายถึงจุดบนด้าม ไม่ใช่ข้อมือ:
+      rh จุดที่มือขวากำ   rw ทิศด้ามไปทางใบ   gr จุดกำห่างจุดจับเดิมกี่เมตรตามด้าม (ลบ = เลื่อนไปทางปลายด้าม)   gs มือซ้ายห่างมือขวากี่เมตร (ลบ = ทางปลายด้าม)
+    มือซ้ายคำนวณจากมือขวากับทิศด้ามทุกเฟรม เลื่อนตามด้ามเองเมื่อเอื้อมไม่ถึง  ศอกเลือกมุมที่ข้อมือไม่ฝืน  คมหันนำทิศฟันเอง  พู่แกว่งด้วย prop.R"""
+    NEAR, FAR = -0.17, -0.60
+    TOP = -0.34, -0.12
 
     def __init__(self, rig):
         super().__init__(rig)
         self.log = []
+        hd, tl = rig.head, rig.tail
+        self.arm = np.linalg.norm(hd("forearm.L") - hd("upperarm.L")), np.linalg.norm(hd("hand.L") - hd("forearm.L"))
+        self.g0 = {k: hd("grip" + k) - hd("hand" + k) for k in (".L", ".R")}
+        self.k0 = {k: A._frame(A._n(tl("grip" + k) - hd("grip" + k)), A._n(tl("hand" + k) - hd("hand" + k))) for k in (".L", ".R")}
 
-    def fk_world(self, B, loc, names):
+    def world(self, B, loc):
         D, Q = {"root": np.eye(3)}, {"root": self.rig.head("root")}
-        for n in names:
+        for n in self.order:
             p, R0 = self.parent[n], self.rig.rest[n]
-            D[n] = D[p] @ R0 @ B[n] @ R0.T
-            Q[n] = Q[p] + D[p] @ (self.rig.head(n) - self.rig.head(p))
-            if n == "hips":
-                Q[n] = Q[n] + R0 @ loc["hips"]
+            if p:
+                D[n] = D[p] @ R0 @ B[n] @ R0.T
+                Q[n] = Q[p] + D[p] @ (self.rig.head(n) - self.rig.head(p) + (R0 @ loc[n] if n in loc else 0))
         return D, Q
 
+    def edges(self, fr):
+        """คมนำทิศฟันเสมอ: หาแกนหมุนของใบจากความเร็วจริงของแต่ละเฟรม ช่วงเงื้อกับช่วงคืนท่าค่อย ๆ พลิกด้าม"""
+        up, X = np.array([0, 0, 1.0]), []
+        for c, _ in fr:
+            pc, D = frames({**A.DEFAULT, **c})["chest"]
+            X.append((pc + D @ ((P["upperarm.L"] + P["upperarm.R"]) / 2 - P["chest"]) + D @ A._rfu(c["rh"]) * SC, A._n(D @ A._rfu(c["rw"])), D))
+        tip = np.array([g + W * 0.85 for g, W, _ in X])
+        v = np.gradient(tip, axis=0) * A.FPS
+        ax = [np.cross(W, q) for (_, W, _), q in zip(X, v)]
+        gain = [max(0.0, float(np.linalg.norm(q)) - 7) for q in ax]
+        for t, (c, _) in enumerate(fr):
+            acc = sum((A._n(ax[k]) * gain[k] * math.exp(-((t - k) / 3.0) ** 2) for k in range(len(fr))), np.zeros(3))
+            m = float(np.linalg.norm(acc))
+            W, D = X[t][1], X[t][2]
+            ea = np.cross(up, W)
+            ea = A._n(ea) if np.linalg.norm(ea) > 0.05 else A._n(D @ np.array([0, -1.0, 0]) - W * float((D @ np.array([0, -1.0, 0])) @ W))
+            if m > 1e-3:
+                eb = np.cross(acc / m, W)
+                if np.linalg.norm(eb) > 0.1:
+                    eb = A._n(eb)
+                    ph = math.atan2(float(np.cross(ea, eb) @ W), float(ea @ eb)) * (1 - math.exp(-m / 4.0))
+                    ea = A._R(W, math.degrees(ph)) @ ea
+            c["ge"] = tuple(self.rfu(D.T @ ea))
+
+    @staticmethod
+    def rfu(q):
+        return np.array([-q[0], -q[1], q[2]])
+
     def write(self, name, fr):
-        self.kk, self.tas, self.name, self.n = {}, None, name, 0
+        self.edges(fr)
+        self.kk, self.el, self.tas, self.name, self.n = {}, {}, None, name, 0
         if name in ("cidle", "crun"):                                                         # รอบซ้อมให้พู่เข้าจังหวะก่อนบันทึก
             for _ in range(2):
                 for c, fk in fr[:-1]:
@@ -233,70 +270,81 @@ class Polearm(Fighter):
         self.n = 0
         return super().write(name, fr)
 
+    def elbow(self, sd, S0, w, W, Dc, pc, pref):
+        """กวาดศอกรอบแกนไหล่-ข้อมือ เลือกมุมที่ข้อมืองอ/บิดน้อย ไม่จมลำตัว ไม่ยกเกินไหล่ และต่อเนื่องจากเฟรมก่อน"""
+        L1, L2 = self.arm
+        n = A._n(w - S0)
+        d = float(np.clip(np.linalg.norm(w - S0), abs(L1 - L2) + 1e-3, (L1 + L2) * 0.998))
+        k = (L1 * L1 + d * d - L2 * L2) / (2 * d)
+        flat_ = lambda q: A._n(q - n * float(q @ n))
+        e1 = flat_(pref)
+        t = np.radians(np.arange(-180, 180, 3.0))
+        q = np.outer(np.cos(t), e1) + np.outer(np.sin(t), np.cross(n, e1))
+        E = S0 + n * k + q * math.sqrt(max(L1 * L1 - k * k, 1e-6))
+        f, u = (S0 + n * d - E) / L2, (E - S0) / L1
+        dg = lambda x: np.degrees(np.arccos(np.clip(x, -1, 1)))
+        un = lambda x: x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-6)
+        fw = f @ W
+        tw = dg(np.sum(un(-u + f * np.sum(u * f, 1)[:, None]) * un(W - f * fw[:, None]), 1))
+        x = (E - pc) @ Dc
+        body = np.where(np.abs(x[:, 2]) < 0.24, np.maximum(0, 1.0 - np.hypot(x[:, 0] / 0.185, x[:, 1] / 0.135)), 0)
+        cost = (np.maximum(0, np.abs(90 - dg(fw)) - 12) / 22) ** 2 + (np.maximum(0, tw - 72) / 22) ** 2 + (np.degrees(np.abs(t)) / 95) ** 2 + 30 * body + 0.6 * (np.maximum(0, E[:, 2] - S0[2] - 0.02) / 0.09) ** 2
+        o = self.el.get(sd)
+        if o is None:
+            return q[int(np.argmin(cost))]
+        o = flat_(Dc @ o)
+        b = q[int(np.argmin(cost + (dg(q @ o) / 50) ** 2))]
+        return A._n(b * 0.62 + o * 0.38)
+
     def solve(self, c, fk=None, keep=True):
         c, fk = dict(c), dict(fk or {})
-        rg, s0 = self.rig, self.scale
-        base = {}
-        CH = ("hips", "spine", "chest", "shoulder.L", "upperarm.L", "forearm.L", "hand.L", "grip.L", "shoulder.R", "upperarm.R", "forearm.R", "hand.R", "grip.R")
+        rg, s0, hd = self.rig, self.scale, self.rig.head
         pc, Dc = frames({**A.DEFAULT, **c})["chest"]
-        mid = pc + Dc @ ((P["upperarm.L"] + P["upperarm.R"]) / 2 - P["chest"])
+        mid = pc + Dc @ ((hd("upperarm.L") + hd("upperarm.R")) / 2 - hd("chest"))
         W = A._n(Dc @ A._rfu(c["rw"]))
-        tgR = mid + Dc @ (A._rfu(c["rh"]) * s0)
-        loc_ch = lambda v: (lambda q: (-q[0], -q[1], q[2]))(Dc.T @ v)
-        g0 = {sd: rg.head("grip" + sd) - rg.head("hand" + sd) for sd in (".L", ".R")}
-        ax = {sd: A._n(rg.tail("grip" + sd) - rg.head("grip" + sd)) for sd in (".L", ".R")}
-        h0 = {sd: A._n(rg.tail("hand" + sd) - rg.head("hand" + sd)) for sd in (".L", ".R")}
-
-        def hand(sd, fore, W):
-            """ทิศสันหมัดที่ข้อมือไม่ฝืน: ตามท่อนแขนส่วนที่ตั้งฉากกับด้าม ค่อย ๆ เปลี่ยนจากเฟรมก่อน"""
-            v = fore - W * float(fore @ W)
-            o = self.kk.get(sd)
-            if o is not None:
-                o = o - W * float(o @ W)
-                v = v + o * 0.22
-            v = A._n(v)
-            return v, A._frame(W, v) @ A._frame(ax[sd], h0[sd]).T
-        fore = {".R": A._n(Dc @ np.array([0.1, -1, -0.2])), ".L": A._n(Dc @ np.array([-0.2, -1, -0.2]))}
+        want = mid + Dc @ (A._rfu(c["rh"]) * s0)
+        gr, gs = (float(np.ravel(c.get(k, d))[0]) for k, d in (("gr", 0.0), ("gs", -0.44)))
+        GR, s = want, gs
+        L = sum(self.arm) * 0.985
+        joint, wrist, fore, pole, v = {}, {}, {}, {}, {}
+        for k in (".R", ".L"):
+            joint[k] = pc + Dc @ (hd("upperarm" + k) - hd("chest"))
+            fore[k] = A._n(want - joint[k])
+        for it in range(10):
+            for k in (".R", ".L"):
+                f = fore[k] - W * float(fore[k] @ W)                                          # สันหมัดตามท่อนแขนส่วนที่ตั้งฉากกับด้าม ค่อย ๆ เปลี่ยนจากเฟรมก่อน
+                o = self.kk.get(k)
+                v[k] = A._n(f if o is None else f + 0.22 * (Dc @ o - W * float((Dc @ o) @ W)))
+                off = A._frame(W, v[k]) @ self.k0[k].T @ self.g0[k]
+                if k == ".L":                                                                 # เลื่อนมือซ้ายเข้าหาไหล่จนเอื้อมถึง
+                    y = joint[k] + off - GR
+                    near = float(y @ W)
+                    r = math.sqrt(max(0.0, L * L - float(np.linalg.norm(y - W * near)) ** 2))
+                    s = min(max(gs, near - r), near + r)
+                    s = min(max(s, self.FAR, -0.86 - gr), self.NEAR)
+                wrist[k] = (want if k == ".R" else GR + W * s) - off
+                sh = pc + Dc @ (hd("shoulder" + k) - hd("chest"))
+                base = Dc @ (hd("upperarm" + k) - hd("shoulder" + k))
+                joint[k] = sh + A._align(A._n(base), A._n(base + (wrist[k] - sh - base) * 0.10)) @ base
+                if it < 4:
+                    pole[k] = self.elbow(k, joint[k], wrist[k], W, Dc, pc, Dc @ A._rfu(c["re" if k == ".R" else "le"]))
+                _, el, _, fore[k], _ = self._ik(joint[k], wrist[k], "upperarm" + k, "forearm" + k, "hand" + k, pole[k])
+                if k == ".R":
+                    GR = el + fore[k] * self.arm[1] + off
+        for k, h_, e_, a_ in ((".R", "rh", "re", "ra"), (".L", "lh", "le", "la")):
+            c[h_], c[e_], c[a_] = tuple(self.rfu(Dc.T @ (wrist[k] - mid)) / s0), tuple(self.rfu(Dc.T @ pole[k])), tuple(self.rfu(Dc.T @ v[k]))
+            self.kk[k], self.el[k] = Dc.T @ v[k], Dc.T @ pole[k]
         c["lw"] = c["rw"]
-        s = float(np.ravel(c.get("gs", -0.44))[0])
-        c["lh"] = (-0.1, 0.2, -0.2)
-        for it in range(7):
-            vR, DR = hand(".R", fore[".R"], W)
-            wr = tgR - DR @ g0[".R"]
-            c["rh"], c["ra"] = tuple(np.array(loc_ch(wr - mid)) / s0), loc_ch(vR)
-            vL, DL = hand(".L", fore[".L"], W)
-            if it > 1:                                                                        # เลื่อนมือซ้ายเข้าหาไหล่จนเอื้อมถึง
-                G, SL = Q["grip.R"], Q["upperarm.L"] + DL @ g0[".L"]
-                near = float((SL - G) @ W)
-                dm = float(np.linalg.norm(SL - G - W * near))
-                L = (np.linalg.norm(P["forearm.L"] - P["upperarm.L"]) + np.linalg.norm(P["hand.L"] - P["forearm.L"])) * 0.985
-                r = math.sqrt(max(0.0, L * L - dm * dm))
-                s = min(max(float(np.ravel(c.get("gs", -0.44))[0]), near - r), near + r)
-                s = min(max(s, self.REACH[0]), self.REACH[1])
-            else:
-                G = tgR
-            wl = G + W * s - DL @ g0[".L"]
-            c["lh"], c["la"] = tuple(np.array(loc_ch(wl - mid)) / s0), loc_ch(vL)
-            B, loc = super().solve(c, fk)
-            D, Q = self.fk_world(B, loc, CH)
-            for sd in (".L", ".R"):
-                fore[sd] = A._n(Q["hand" + sd] - Q["forearm" + sd])
-        self.kk = {".R": vR, ".L": vL}
-        err = float(np.linalg.norm(np.cross(Q["grip.L"] - Q["grip.R"], W)))
-        # หมุนด้ามในมือขวาให้คมหันตาม ge
-        e1 = A._n(vR - W * float(vR @ W))
-        if c.get("ge") is not None:
-            e = Dc @ A._rfu(c["ge"])
-            e = e - W * float(e @ W)
-            if np.linalg.norm(e) > 1e-3:
-                e = A._n(e)
-                ph = math.degrees(math.atan2(float(np.cross(e1, e) @ W), float(e1 @ e)))
-                fk["grip.R"] = (0, ph, 0)
-                B["grip.R"] = B["grip.R"] @ A._R((0, 1, 0), ph)
-                D["grip.R"] = D["hand.R"] @ rg.rest["grip.R"] @ B["grip.R"] @ rg.rest["grip.R"].T
+        e1, e = v[".R"], Dc @ A._rfu(c["ge"])                                                 # หมุนด้ามในมือให้คมหันตาม ge
+        e = A._n(e - W * float(e @ W))
+        fk["grip.R"] = (0, math.degrees(math.atan2(float(np.cross(e1, e) @ W), float(e1 @ e))), 0)
+        B, loc = super().solve(c, fk)
+        loc["grip.R"] = np.array([0, -gr, 0.0])
+        D, Q = self.world(B, loc)
         self.tassel(B, loc, D["grip.R"], Q["grip.R"])
         if keep:
-            self.log.append((self.name, self.n / A.FPS, err, float((Q["grip.L"] - Q["grip.R"]) @ W), Q["grip.R"].copy(), W, D["chest"], Q["chest"], D["hips"], Q["hips"], D["hand.L"], D["hand.R"], D["forearm.L"], D["forearm.R"]))
+            gap = float(np.linalg.norm(np.cross(Q["grip.L"] - Q["grip.R"], W)))
+            self.log.append(dict(n=self.name, t=self.n / A.FPS, gap=gap, miss=float(np.linalg.norm(GR - want)), s=float((Q["grip.L"] - Q["grip.R"]) @ W), O=Q["grip.R"], W=W, D=D, Q=Q, gr=gr))
         self.n += 1
         return B, loc
 
@@ -330,17 +378,100 @@ class Polearm(Fighter):
         B["prop.R"] = R0.T @ D.T @ Dp @ R0
         loc["prop.R"] = R0.T @ D.T @ ((D - Dp) @ A0)
 
+    def report(self):
+        """ตรวจทุกเฟรม: มือซ้ายห่างแกนด้าม มือขวาเอื้อมขาด ช่วงที่มือเลื่อน ข้อมืองอ/บิด ด้ามทะลุตัว (ช่วงช้า/ช่วงเร็ว) จุดต่ำสุด เวลาที่ใบผ่านหน้า"""
+        ang = lambda x: math.degrees(math.acos(max(-1.0, min(1.0, float(x)))))
+        CAPS = (("hips", (0, 0, 0.0), "chest", (0, 0, 0.13), 0.115), ("thigh.L", 0, "shin.L", 0, 0.075), ("thigh.R", 0, "shin.R", 0, 0.075), ("shin.L", 0, "foot.L", 0, 0.055), ("shin.R", 0, "foot.R", 0, 0.055), ("head", (0, -0.01, 0.05), "head", (0, -0.01, 0.15), 0.115))
+        for n in dict.fromkeys(r["n"] for r in self.log):
+            R = [r for r in self.log if r["n"] == n]
+            tips = np.array([r["O"] + r["W"] * 0.85 for r in R])
+            sp = np.linalg.norm(np.gradient(tips, axis=0), axis=1) * A.FPS
+            w = {}
+            for k in (".R", ".L"):
+                for r in R:
+                    f = A._n(r["Q"]["hand" + k] - r["Q"]["forearm" + k])
+                    u = A._n(r["Q"]["forearm" + k] - r["Q"]["upperarm" + k])
+                    be = abs(90 - ang(f @ r["W"]))
+                    tw = ang(A._n(-u + f * float(u @ f)) @ A._n(r["W"] - f * float(f @ r["W"])))
+                    for nm, q in (("bend", be), ("twist", tw)):
+                        if q > w.get((k, nm), (0, 0))[0]:
+                            w[(k, nm)] = (q, r["t"])
+            deep = {0: (0, 0, ""), 1: (0, 0, "")}
+            for r, q in zip(R, sp):
+                L_ = np.linspace(BUTT, 0.40, 45)[:, None] * r["W"] + r["O"]
+                for a, oa, b, ob, rad in CAPS:
+                    a0 = r["Q"][a] + (r["D"][a] @ np.array(oa, float) if oa else 0)
+                    b0 = r["Q"][b] + (r["D"][b] @ np.array(ob, float) if ob else 0)
+                    ab = b0 - a0
+                    t = np.clip((L_ - a0) @ ab / float(ab @ ab), 0, 1)[:, None]
+                    d = rad - np.linalg.norm(L_ - a0 - t * ab, axis=1)
+                    i = int(np.argmax(d))
+                    if d[i] > deep[int(q > 12)][0]:
+                        deep[int(q > 12)] = (float(d[i]), r["t"], a)
+            lo = min(R, key=lambda r: r["O"][2] + min(r["W"][2] * TIP, r["W"][2] * BUTT))
+            z = lo["O"][2] + min(lo["W"][2] * TIP, lo["W"][2] * BUTT)
+            g, ms = max(R, key=lambda r: r["gap"]), max(R, key=lambda r: r["miss"])
+            f2 = lambda k: " ".join(f"{nm} {w[(k, nm)][0]:3.0f}@{w[(k, nm)][1]:.2f}" for nm in ("bend", "twist") if (k, nm) in w)
+            print(f"TWO {n:5s} n={len(R):2d} gap {g['gap'] * 1000:.1f}mm miss {ms['miss'] * 100:.1f}cm@{ms['t']:.2f} left {min(r['s'] for r in R):+.2f}..{max(r['s'] for r in R):+.2f} | R {f2('.R')} | L {f2('.L')} | pierce slow {deep[0][0] * 100:.0f}cm@{deep[0][1]:.2f} {deep[0][2]} fast {deep[1][0] * 100:.0f}cm@{deep[1][1]:.2f} {deep[1][2]} | low {z * 100:+.0f}cm@{lo['t']:.2f} {'tip' if lo['W'][2] < 0 else 'butt'}")
+            az = [math.degrees(math.atan2(t[0] - r["Q"]["hips"][0], -(t[1] - r["Q"]["hips"][1]))) for t, r in zip(tips, R)]
+            fr = " ".join(f"{r['t']:.3f}:az{q:+.0f},z{t[2]:.1f},v{k:.0f}" for r, q, t, k in zip(R, az, tips, sp) if k > 9 and abs(q) < 50)
+            if fr:
+                print(f"  front {fr}")
 
-def two(g, w, e=None, s=-0.44):
-    """จับง้าว: จุดกำมือขวา g ทิศใบ w ทิศคม e (พิกัดโลก ขวา หน้า สูง)"""
-    o = dict(RH=tuple(g), RW=tuple(w), gs=(s,))
-    if e is not None:
-        o["GE"] = tuple(e)
+
+# ---------------------------------------------------------------- ท่า
+def turn(y, r, f):
+    """หมุนจุดบนพื้นรอบตัว y องศา (บวก = หันซ้าย)"""
+    c, s = math.cos(math.radians(y)), math.sin(math.radians(y))
+    return r * c - f * s, r * s + f * c
+
+
+def grip(p, row, w, gr=0.0, gs=-0.44):
+    """row = จุดกำมือขวาเทียบกึ่งกลางไหล่ (หมุนตามการหันอกอย่างเดียว)  w = ทิศด้ามในโลก"""
+    pc, D = frames(p)["chest"]
+    o = pc + D @ ((P["upperarm.L"] + P["upperarm.R"]) / 2 - P["chest"])
+    r, f = turn(p["hrot"][0] + p["chest"][0], row[0], row[1])
+    return at(p, RH=(-o[0] + r, -o[1] + f, o[2] + row[2]), RW=tuple(w), gr=(gr,), gs=(gs,))
+
+
+def flat(p, a, el=0.0, z=-0.34, d=0.20, t=None, **kw):
+    """ด้ามพาดหน้าลำตัว (สัมผัสวงรัศมี d รอบเอว ไม่ทะลุตัว)  a = มุมใบรอบตัวเทียบอก (0 หน้า -90 ขวา +90 ซ้าย) ใช้ได้ -175..10  el = เงย"""
+    a1, e1 = math.radians(a), math.radians(el)
+    t = np.interp(a, (-170, -150, -120, -90, -45, -20, 0, 10), (0.12, 0.20, 0.27, 0.30, 0.34, 0.34, 0.31, 0.29)) if t is None else t
+    dr, df = -math.sin(a1), math.cos(a1)
+    row = (-d * math.cos(a1) + t * dr * math.cos(e1), -d * math.sin(a1) + t * df * math.cos(e1), z + t * math.sin(e1))
+    y = p["hrot"][0] + p["chest"][0]
+    return grip(p, row, (*turn(y, dr * math.cos(e1), df * math.cos(e1)), math.sin(e1)), **kw)
+
+
+TALL = np.array([(-50, 0.12, 0.20, -0.45, -0.24), (-20, 0.12, 0.26, -0.41, -0.26), (0, 0.12, 0.34, -0.34, -0.28), (45, 0.12, 0.42, -0.02, -0.32), (90, 0.12, 0.33, 0.20, -0.32), (150, 0.13, 0.14, 0.36, -0.24), (205, 0.15, 0.00, 0.33, -0.20), (240, 0.17, -0.04, 0.26, -0.20)])
+
+
+def tall(p, a, side=0.0, dz=0.0, **kw):
+    """ฟันแนวตั้ง: มุมใบในระนาบหน้า-หลังของโลก (0 หน้า 90 ฟ้า 180 หลัง)  side = เอนไปขวา  ด้ามผ่านข้างขวาลำตัว"""
+    a1 = math.radians(a)
+    r = [np.interp(a, TALL[:, 0], TALL[:, k]) for k in (1, 2, 3, 4)]
+    kw.setdefault("gs", r[3])
+    return grip(p, (r[0], r[1], r[2] + dz), (side, math.cos(a1), math.sin(a1)), **kw)
+
+
+def swing(fn, p, q, t0, t1, ease="io", **kw):
+    """ฟันทุกเฟรมจาก t0 ถึง t1: ตัวเปลี่ยนจากท่า p ไป q  ช่องอื่น = (เริ่ม, จบ) ส่งเข้า fn"""
+    n, o = round((t1 - t0) * A.FPS), []
+    for i in range(1, n + 1):
+        w = A.EASE[ease](i / n)
+        o.append((t0 + i / A.FPS, "lin", fn(mix(p, q, w), **{k: v[0] + (v[1] - v[0]) * w for k, v in kw.items()})))
     return o
 
 
-G = at(A.merge(A.DEFAULT), look=(0, 0), hip=(0, -0.01, -0.12), hrot=(-34, 6, 0), chest=(-14, 8, 0), LF=(-0.16, 0.24, 2), RF=(0.20, -0.24, -54),
-       **two((0.33, 0.02, 0.92), (0.66, -0.66, -0.30), (0.62, 0.70, -0.10), -0.46), RE=(1, -0.6, 0.1), LE=(-1, 0.1, -0.5))
+def back(p, y=-360):
+    """ท่าเดิมหลังหมุนครบรอบ: เลื่อนมุมหันทั้งตัว"""
+    return {**p, "hrot": (p["hrot"][0] + y, *p["hrot"][1:]), "look": (p["look"][0] + y, *p["look"][1:]), "rfr": (p["rfr"][0] + y / 2, p["rfr"][1]), "lfr": (p["lfr"][0] + y / 2, p["lfr"][1])}
+
+
+BASE = at(A.merge(A.DEFAULT), look=(0, 0), hip=(0, -0.01, -0.12), hrot=(-34, 6, 0), chest=(-14, 8, 0), LF=(-0.16, 0.24, 2), RF=(0.20, -0.24, -54), re=(0.7, -0.6, -0.7), le=(-0.8, -0.3, -0.7))
+G = flat(BASE, -88, -18)
+RUN = flat(at(BASE, hrot=(-20, 6, 0), chest=(-30, 8, 0)), -118, -6, z=-0.30, d=0.23)
 
 
 def clips(h0):
@@ -348,21 +479,44 @@ def clips(h0):
     h.actions = h0.actions
     seq = lambda n, *ks: h.clip(n, [KK(t, e, base=p) for t, e, p in ks])
     HU.breathe(h, "cidle", G, 2.0, 1.2, 0.8)
-    HU.stride(h, "crun", 0.54, G, step=0.52, lift=0.32, lean=22, bounce=0.05, sink=0.10, twist=9, width=0.09, hold=("rh", "lh"))
-    for n in ("a1", "a2", "a3", "a4", "s1", "s2", "s3", "s4", "ult"):
+    HU.stride(h, "crun", 0.54, RUN, step=0.52, lift=0.32, lean=22, bounce=0.05, sink=0.10, twist=9, width=0.09, hold=("rh", "lh"))
+
+    # a1 กวาดขวาไปซ้าย
+    a = at(G, hip=(0.05, -0.07, -0.17), hrot=(-50, 4, 0), chest=(-36, 6, 4))
+    b = at(G, hip=(-0.04, 0.18, -0.23), hrot=(42, 12, 0), chest=(40, 10, -6), LF=(-0.17, 0.40, 8), RF=(0.20, -0.24, -20, 36))
+    a1 = flat(at(b, chest=(48, 10, -6)), -18, 10)
+    seq("a1", (0, "io", G), (0.133, "out", flat(a, -128, -14)), *swing(flat, a, b, 0.133, 0.300, a=(-128, -30), el=(-14, 6)), (0.400, "out", a1), (0.800, "io", G))
+    # a2 กวาดกลับซ้ายไปขวา ก้าวขวานำ
+    a = at(a1, hip=(-0.04, 0.12, -0.15), hrot=(46, 4, 0), chest=(50, 4, -6))
+    b = at(G, hip=(0.04, 0.24, -0.26), hrot=(-38, 14, 0), chest=(-38, 10, 6), LF=(-0.20, -0.14, 34, 30), RF=(0.16, 0.36, -30))
+    a2 = flat(at(b, chest=(-46, 10, 6)), -134, -12)
+    seq("a2", (0, "io", a1), (0.100, "out", flat(a, -12, 24)), *swing(flat, a, b, 0.100, 0.267, a=(-12, -124), el=(24, -10)), (0.367, "out", a2), (0.700, "io", G))
+
+    # a3 หมุนตัวเก็บด้ามแล้วกวาดรอบ
+    def spin(y, tw=0.0, lift=0.0, dz=-0.20, tilt=8, r=1.0):
+        return at(G, hip=(0, 0.06, dz), hrot=(y, tilt, 0), chest=(tw, 8, 0), look=(y + tw * 0.5 + 24, 0), LF=(*turn(y + 34, -0.16 * r, 0.20 * r), y + 36, 14, lift), RF=(*turn(y + 34, 0.17 * r, -0.17 * r), y - 16, 26, lift * 0.5))
+    a = at(G, hip=(0.04, -0.02, -0.24), hrot=(-54, 8, 0), chest=(-36, 6, 0), look=(-10, 0))
+    b = at(G, hip=(-0.04, 0.18, -0.24), hrot=(402, 14, 0), chest=(40, 10, -5), look=(360, 0), LF=(-0.18, 0.38, 368), RF=(0.20, -0.24, 338, 34))
+    ks, n = [], 11
+    for i in range(1, n + 1):
+        w = i / n
+        k = 1 - A.EASE["io"](max(0, min(1, (w - 0.42) / 0.40)))                                # 1 = เก็บด้ามตั้งแนบตัว  0 = ปล่อยกวาด
+        p = spin(-54 + 456 * (0.62 * w + 0.38 * A.EASE["io"](w)), -36 + 76 * (1 - k), 0.07 * math.sin(math.pi * w))
+        ks.append((0.133 + i / 30, "lin", flat(mix(p, b, max(0, w - 0.8) * 5), -118 + 88 * (1 - k), 4 + 58 * math.sin(math.pi / 2 * k) * min(1, w * 5), z=-0.32)))
+    a3 = flat(at(b, chest=(47, 10, -5)), -18, 8)
+    seq("a3", (0, "io", mix(a2, G, 0.35)), (0.133, "out", flat(a, -118, -6)), *ks, (0.600, "out", a3), (1.0, "io", back(G, 360)))
+
+    # a4 กระโดดผ่าลง
+    a = at(G, hip=(0.02, 0.02, -0.32), hrot=(-24, 20, 0), chest=(-12, 12, 0), look=(0, -6), LF=(-0.16, 0.20, 2, 8), RF=(0.18, -0.18, -40, 28))
+    b = at(G, hip=(0, 0.10, 0.34), hrot=(-16, -12, 0), chest=(-8, -20, 0), look=(0, 8), LF=(-0.13, -0.10, 0, 58, 0.42), RF=(0.15, -0.24, -14, 66, 0.36))
+    c = at(G, hip=(0.0, 0.10, -0.36), hrot=(-10, 34, 0), chest=(-8, 24, 0), look=(0, 0), LF=(-0.19, 0.36, 10), RF=(0.20, -0.26, -36, 34))
+    a4 = tall(at(c, hip=(0, 0.10, -0.39)), -27, -0.10, gr=-0.22)
+    up = tall(at(G, hip=(0, 0.02, -0.14), hrot=(-24, 6, 0), chest=(-10, 2, 0)), 62, 0.42, dz=-0.12)
+    seq("a4", (0, "io", back(a3)), (0.133, "out", tall(a, 98, 0.10, dz=-0.14)), (0.300, "out", tall(b, 192, 0.16)), (0.433, "io", tall(at(b, hip=(0, 0.12, 0.36)), 208, 0.14)),
+        *swing(tall, b, c, 0.433, 0.567, "lin", a=(205, -22), side=(0.14, -0.10), gr=(0, -0.22)), (0.733, "out", a4), (0.950, "io", up), (1.2, "io", G))
+    for n in ("s1", "s2", "s3", "s4", "ult"):
         seq(n, (0, "io", G), (0.4, "io", G))
-    report(h)
-
-
-def report(h):
-    """ตรวจมือซ้ายทุกเฟรม: ระยะห่างจากแกนด้าม ช่วงที่มือเลื่อน มุมข้อมือ"""
-    for n in dict.fromkeys(r[0] for r in h.log):
-        R = [r for r in h.log if r[0] == n]
-        e = max(R, key=lambda r: r[2])
-        s = [r[3] for r in R]
-        ang = lambda a, b: math.degrees(math.acos(max(-1, min(1, (np.trace(a.T @ b) - 1) / 2))))
-        wr = max(max(ang(r[12], r[10]), ang(r[13], r[11])) for r in R)
-        print(f"TWO {n:6s} frames {len(R):3d}  hand-shaft max {e[2] * 1000:5.1f} mm @{e[1]:.2f}  slide {min(s):+.2f}..{max(s):+.2f}  wrist max {wr:4.0f}")
+    h.report()
 
 
 META = {"trail": {"R": [0.50, 1.19]}, "act": {n: dict(hits=[0.1]) for n in ("a1", "a2", "a3", "a4", "s1", "s2", "s3", "s4", "ult")}}

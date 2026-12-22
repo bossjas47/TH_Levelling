@@ -416,6 +416,7 @@ def mix(p, q, w):
 class Fighter(A.Humanoid):
     """หุ่นท่าทางที่ชายผ้า (coat1-2) กับผม (hair1-2) สะบัดตามแรงเหวี่ยงของท่าเอง: จำลองลูกตุ้มสองท่อนทุกเฟรม"""
     CHAIN = (("hips", "coat1", "coat2", 62.0, 7.5, 0.03), ("head", "hair1", "hair2", 90.0, 9.0, 0.10))
+    TOP = -0.10, 0.20                                                  # ปลายผ้าปลิวขึ้นได้สูงสุด (ท่อนบน ท่อนล่าง)
 
     def bake(self, name, fr):
         loop = name in ("cidle", "crun")
@@ -454,11 +455,11 @@ class Fighter(A.Humanoid):
                     n1, n2 = x1 + v1 * h, x2 + v2 * h
                     a = D.T @ A._n(n1 - J)
                     a[1] = max(a[1], lo)                       # ไม่ทะลุเข้าตัว
-                    a[2] = min(a[2], -0.10)
+                    a[2] = min(a[2], self.TOP[0])
                     n1 = J + D @ A._n(a) * L1
                     a = D.T @ A._n(n2 - n1)
                     a[1] = max(a[1], lo - 0.03)
-                    a[2] = min(a[2], 0.20)
+                    a[2] = min(a[2], self.TOP[1])
                     n2 = n1 + D @ A._n(a) * L2
                     n2[2] = max(n2[2], 0.05)
                     v1, v2, x1, x2 = (n1 - x1) / h, (n2 - x2) / h, n1, n2

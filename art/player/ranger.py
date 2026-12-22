@@ -25,8 +25,9 @@ def deg(a):
     return np.cos(np.radians(a)), np.sin(np.radians(a))
 
 
-def sheet(G, slot, thick=0.007, lining=None, edge=None, closed=False, W=None, fs=None, ctr=None, angle=55.0):
+def sheet(G, slot, thick=0.007, lining=None, edge=None, closed=False, W=None, fs=None, ctr=None, angle=55.0, deep=0):
     """ผ้า/แผ่นสองหน้าจากตารางจุด G[แถว][คอลัมน์]  W = น้ำหนักต่อจุด  fs(แถว, คอลัมน์) = ช่องสีด้านนอก  ctr = จุดที่หน้าผ้าหันหนี (ไม่ใส่ = แกนตัว)
+    deep = ซับในเริ่มที่แถวนี้ (แถวบนที่มองไม่เห็นด้านในไม่ต้องมี)
     สองหน้าแบ่งสามเหลี่ยมแนวเดียวกัน ผ้าบางจึงไม่ทะลุกันเอง"""
     G = np.asarray(G, F)
     r, c = G.shape[:2]
@@ -41,9 +42,10 @@ def sheet(G, slot, thick=0.007, lining=None, edge=None, closed=False, W=None, fs
     if thick <= 0:
         return S.Chunk(V, f, slot, None, angle, None, W, sl)
     n = len(V)
-    seen = {(t[k], t[(k + 1) % 4]) for t in f for k in range(4)}
-    rim = [(b, a, a + n, b + n) for a, b in sorted(seen) if (b, a) not in seen]
-    back = [(t[0] + n, t[3] + n, t[2] + n, t[1] + n) for t in f]
+    inn = [t for t, (i, _) in zip(f, cells) if i >= deep]
+    seen = {(t[k], t[(k + 1) % 4]) for t in inn for k in range(4)}
+    rim = [(b, a, a + n, b + n) for a, b in sorted(seen) if (b, a) not in seen and not (deep and max(a, b) < (deep + 1) * c and abs(a - b) in (1, c - 1))]
+    back = [(t[0] + n, t[3] + n, t[2] + n, t[1] + n) for t in inn]
     sl += [slot if lining is None else lining] * len(back) + [slot if edge is None else edge] * len(rim)
     return S.Chunk(np.concatenate([V, V - N * thick]), f + back + rim, slot, None, angle, None, None if W is None else {k: np.concatenate([w, w]) for k, w in W.items()}, sl)
 
@@ -101,6 +103,20 @@ def wrap(bone, prof, slot, seg=10, fs=None, ry=1.0):
     C = np.stack([a + (b - a) * t for t, _ in prof])
     G = np.stack([o + np.stack([c * r, s * r * ry, c * 0], 1) @ R.T for o, (_, r) in zip(C, prof)])
     return sheet(G, slot, 0, closed=True, W={bone: np.ones(len(prof) * seg, F)}, ctr=np.repeat(C, seg, 0), fs=fs)
+
+
+def tidy(m):
+    """ปัดน้ำหนักกระดูกเป็นขั้น 1/32 เหลือไม่เกิน 4 กระดูกต่อจุด (ไฟล์เล็กลง และผ้าหลายชั้นขยับตรงกัน)"""
+    for ch in m.chunks:
+        if not ch.w:
+            continue
+        k = list(ch.w)
+        W = np.stack([np.broadcast_to(ch.w[b], (len(ch.v),)) for b in k], 1).astype(float)
+        if len(k) > 4:
+            W[W < np.sort(W, 1)[:, -4:-3]] = 0
+        W = np.round(W / W.sum(1, keepdims=True) * 32)
+        W = W / W.sum(1, keepdims=True)
+        ch.w = {b: W[:, i].astype(F) for i, b in enumerate(k) if W[:, i].any()}
 
 
 def inlay(G, W, pts, w, slot, lift=0.004, n=8):
@@ -300,6 +316,7 @@ def outfit(m, bt):
     m.add(S.pipe(hn[:2], (0.0305, 0.029), 21, 7, 2), bone="hips")
     quiver(m, bt)
     legs(m, bt)
+    tidy(m)
 
 
 # ---------------------------------------------------------------- อาวุธ
@@ -395,7 +412,8 @@ def arrow(m):
 SC = P["neck"][2] / 1.42                                                                     # สเกลของตัวแก้ท่า
 MID = (P["upperarm.L"] + P["upperarm.R"]) / 2
 CHAINS = (("coat1", "coat2"), ("scarf1", "scarf2"), ("hair1", "hair2"))
-SWING = {"coat1": 62, "coat2": 46, "scarf1": 55, "scarf2": 50, "hair1": 70, "hair2": 60}     # มุมสะบัดมากสุดจากแนวพัก (องศา) กันผ้าตลบคลุมตัว
+SWING = {"coat1": 62, "coat2": 46, "scarf1": 40, "scarf2": 36, "hair1": 70, "hair2": 60}     # มุมสะบัดมากสุดจากแนวพัก (องศา) กันผ้าตลบคลุมตัว
+INWARD = {"coat1": 0.45, "coat2": 0.45, "scarf1": 0.06, "scarf2": 0.45, "hair1": 0.25, "hair2": 0.30}      # แกว่งเข้าหาหลังได้มากสุด (เทียบความยาวท่อน)
 W3 = ("LH", "RH")                                                                            # ช่องพิกัดโลก (ขวา หน้า บน เมตร) แปลงเป็นพิกัดอกให้อัตโนมัติ
 D3 = ("LW", "LA", "RW", "RA", "LE", "RE")
 rfu = A._rfu
@@ -430,6 +448,10 @@ def chest(c):
 def local(c, d):
     """แปลงช่องพิกัดโลกในคีย์เฟรม d เป็นช่องปกติของท่า c"""
     D, mid = chest(c)
+    for k, sd in (("LD", ".L"), ("RD", ".R")):                                               # เหยียดแขน: ทิศ (ขวา หน้า บน) + สัดส่วนความยาวแขน
+        if k in d:
+            u = P["upperarm" + sd]
+            d = {**d, k[0] + "H": rfu(mid + D @ (u - MID)) + A._n(d[k][:3]) * d[k][3] * (np.linalg.norm(P["forearm" + sd] - u) + np.linalg.norm(P["hand" + sd] - P["forearm" + sd]))}
     for k in W3:
         if k in d:
             c[k.lower()] = tuple(rfu(D.T @ (rfu(d[k]) - mid)) / SC)
@@ -473,12 +495,12 @@ def lag(h, frames, loop, stiff=(1.0, 1.0, 1.0), wind=None):
                 Dp = S.norm(Dp.T).T.astype(float)
                 hd = Xp0 + (X[par] - Xp0) * w + Dp @ (rg.head(b1) - rg.head(par))
                 Dq = Dp
-                for b, ks, g, cd in ((b1, 130.0 * kk, 5.0, 11.0), (b2, 70.0 * kk, 7.0, 8.0)):
+                for b, ks, g, cd in ((b1, 130.0 * kk, 11.0, 11.0), (b2, 70.0 * kk, 13.0, 8.0)):
                     r0 = rg.tail(b) - rg.head(b)
                     L = float(np.linalg.norm(r0))
                     rest = hd + Dq @ r0
                     p, v = st.get(b, (rest.copy(), np.zeros(3)))
-                    v = v + ((rest - p) * ks + np.array([0, 0, -g]) + blow - v * cd) * dt
+                    v = v + ((rest - p) * ks + (0, 0, -g) + Dq @ np.array([0, 0, g]) + blow - v * cd) * dt
                     p = p + v * dt
                     if b1 == "coat1" and D["hips"][2, 2] > 0.45:                             # ดันชายเสื้อให้พ้นขา
                         bk = D["hips"] @ np.array([0, 1.0, 0])
@@ -495,10 +517,17 @@ def lag(h, frames, loop, stiff=(1.0, 1.0, 1.0), wind=None):
                         if dlt > 0:
                             p = p + bk * min(dlt, 0.30)
                             v = v + bk * min(dlt, 0.30) * 4
+                    q = Dq.T @ (p - hd)                                                      # ไม่แกว่งเข้าหาหลังเกินแนวพัก
+                    if q[1] < r0[1] - INWARD[b] * L:
+                        p = p + Dq @ np.array([0, r0[1] - INWARD[b] * L - q[1], 0])
                     d0, d1 = A._n(Dq @ r0), A._n(p - hd)
                     an, mx = math.acos(max(-1.0, min(1.0, float(d0 @ d1)))), math.radians(SWING[b])
                     if an > mx:
                         d1 = A._n(d0 * math.sin(an - mx) + d1 * math.sin(mx)) if an < 3.0 else d0
+                        v = v * 0.6
+                    if D["hips"][2, 2] > 0.45 and d1[2] > 0.18:                              # ไม่ชี้ขึ้นฟ้าเกินแนวนอนมาก (ยกเว้นตอนตีลังกา)
+                        k = math.sqrt((1 - 0.18 ** 2) / max(1e-6, 1 - d1[2] ** 2))
+                        d1 = np.array([d1[0] * k, d1[1] * k, 0.18])
                         v = v * 0.6
                     p = hd + d1 * L
                     p[2] = max(p[2], 0.06)

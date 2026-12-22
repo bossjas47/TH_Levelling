@@ -50,7 +50,7 @@ export class Post {
 
   constructor(readonly gl: THREE.WebGLRenderer, private opt: PostOpt) {
     const mk = (f: string, u: Record<string, THREE.IUniform>, add = false) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: f, uniforms: u, depthTest: false, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NoBlending, toneMapped: false });
-    this.mB = mk(BRIGHT, { t: { value: null }, px: { value: new THREE.Vector2() }, cut: { value: 0.82 } });
+    this.mB = mk(BRIGHT, { t: { value: null }, px: { value: new THREE.Vector2() }, cut: { value: 1.0 } });
     this.mD = mk(DOWN, { t: { value: null }, px: { value: new THREE.Vector2() } });
     this.mU = mk(UP, { t: { value: null }, px: { value: new THREE.Vector2() }, k: { value: 1 } }, true);
     this.u = {
