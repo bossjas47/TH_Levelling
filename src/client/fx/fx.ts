@@ -153,7 +153,7 @@ export class Fx {
     const g = this.ground(x, z); this.pillar(x, z, 0.9, 9, COL.gold, 1.5); this.pillar(x, z, 0.35, 12, c, 1.8); this.wave(x, z, 5, COL.gold, 0.8); this.after(0.18, () => this.wave(x, z, 3.4, c, 0.7)); this.mark(DK.glyph, x, z, 1.8, COL.gold, 1.6); this.embers(x, g, z, 46, COL.gold, 1.2, 4.5, 1.6); this.flare(x, g + 1.6, z, 12, COL.gold, 2.4, 1.1); this.sound('level', x, z);
   }
   loot(x: number, z: number, rare: number) {
-    const c = RARE[rare] ?? RARE[0]!, g = this.ground(x, z); this.pillar(x, z, 0.16 + rare * 0.07, 3 + rare * 2.2, c, 1.3 + rare * 0.5); this.embers(x, g + 0.2, z, 5 + rare * 7, c, 0.5, 3, 1.1); if (rare >= 3) { this.wave(x, z, 3 + rare, c, 0.7); this.flare(x, g + 1, z, 9, c, 1.6, 0.9); }
+    const c = RARE[rare] ?? RARE[0]!, g = this.ground(x, z); if (rare >= 1) this.pillar(x, z, 0.1 + rare * 0.07, 1.4 + rare * 2.4, c, 0.9 + rare * 0.5); this.embers(x, g + 0.2, z, 5 + rare * 7, c, 0.5, 3, 1.1); if (rare >= 3) { this.wave(x, z, 3 + rare, c, 0.7); this.flare(x, g + 1, z, 9, c, 1.6, 0.9); }
   }
   heal(x: number, y: number, z: number, c = COL.green, n = 10) {
     this.mark(DK.mend, x, z, 1.1, c, 0.8, 0.8); this.embers(x, y + 0.1, z, n, c, 0.6, 2.2, 0.9); this.glow(x, y + 1, z, 1.1, c, 0.4, 0.4);

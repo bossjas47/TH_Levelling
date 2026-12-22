@@ -4,6 +4,7 @@ import { cleanLook, DEFAULT_LOOK, type Look, randomLook } from '../../shared/dat
 import { STAT_INFO, type StatKey } from '../../shared/data/stats.ts';
 import type { Game } from '../game/game.ts';
 import { Flyover, Studio } from '../game/studio.ts';
+import { drawPuppet } from '../gfx/puppet.ts';
 import { HubStage } from '../game/stage.ts';
 import { cls, css, fill, h, store, text } from './dom.ts';
 import { icon } from './icons.ts';
@@ -40,9 +41,9 @@ export class Title {
 
 /** หน้าโหลดหลังผ้าอำพัน */
 export class Loader {
-  readonly el = h('div.load.out'); private fig = h('div.fig'); private t = h('h2'); private s = h('p'); private bar = h('i'); private f = 0;
+  readonly el = h('div.load.out'); private fig = h('canvas.fig', { width: 512, height: 512 }); private n = Math.floor(Math.random() * 4); private t = h('h2'); private s = h('p'); private bar = h('i'); private f = 0;
   constructor() { this.el.append(this.fig, this.t, this.s, h('div.meter', this.bar)); this.el.style.visibility = 'hidden'; }
-  set(on: boolean, t = '', s = '', ic = 'crown') { if (on) { text(this.t, t); text(this.s, s); fill(this.fig, icon(ic)); this.f = 0; this.el.style.visibility = ''; } else setTimeout(() => { if (this.el.classList.contains('out')) this.el.style.visibility = 'hidden'; }, 700); cls(this.el, 'out', !on); }
+  set(on: boolean, t = '', s = '', ic = 'crown') { if (on) { text(this.t, t); text(this.s, s); const g = this.fig.getContext('2d')!; g.clearRect(0, 0, 512, 512); void ic; drawPuppet(g, this.n++ % 4, 0, 0, 2, '#0c0503'); this.f = 0; this.el.style.visibility = ''; } else setTimeout(() => { if (this.el.classList.contains('out')) this.el.style.visibility = 'hidden'; }, 700); cls(this.el, 'out', !on); }
   progress(f: number) { this.f = Math.max(this.f, f); }
   tick(real: number) { if (this.el.classList.contains('out')) return; this.f += (0.94 - this.f) * real * 0.5; css(this.bar, 'transform', `scaleX(${this.f.toFixed(3)})`); }
 }

@@ -29,7 +29,7 @@ export class Numbers {
       transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, uniforms: { t: { value: tex }, uTheatre: toonShared.uTheatre },
       // iA = จุดในโลก + ขนาด  iB = เลื่อนข้าง, กว้าง, ช่องภาพ, จาง  iC = สี
       vertexShader: /* glsl */ `attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; varying vec2 vUv; varying vec4 vC; void main() { float s = iB.z; vec2 o, e; if ( s < 16.0 ) { o = vec2( s * 64.0, 0.0 ); e = vec2( 64.0, 68.0 ); } else { float k = s - 16.0; o = vec2( mod( k, 4.0 ) * 256.0, 64.0 + floor( k / 4.0 ) * 80.0 ); e = vec2( 256.0, 72.0 ); }
-  vUv = ( o + vec2( position.x + 0.5, 0.5 - position.y ) * e ) / vec2( ${W}.0, ${H}.0 ); vC = vec4( iC.rgb, iB.w ); vec4 mv = viewMatrix * vec4( iA.xyz, 1.0 ); float d = clamp( -mv.z, 4.0, 22.0 ); mv.xy += vec2( iB.x + position.x * iB.y, position.y ) * iA.w * d * 0.12; gl_Position = projectionMatrix * mv; }`,
+  vUv = ( o + vec2( position.x + 0.5, 0.5 - position.y ) * e ) / vec2( ${W}.0, ${H}.0 ); vC = vec4( iC.rgb, iB.w ); vec4 mv = viewMatrix * vec4( iA.xyz, 1.0 ); float d = clamp( -mv.z, 4.0, 22.0 ); mv.xy += vec2( iB.x + position.x * iB.y, position.y ) * iA.w * d * 0.07; gl_Position = projectionMatrix * mv; }`,
       fragmentShader: /* glsl */ `varying vec2 vUv; varying vec4 vC; uniform sampler2D t; uniform float uTheatre; void main() { vec4 s = texture2D( t, vUv ); float a = s.a * vC.a * ( 1.0 - uTheatre ); if ( a < 0.02 ) discard; vec3 c = mix( vec3( 0.03, 0.01, 0.04 ), vC.rgb, s.r ); gl_FragColor = vec4( c, a ); }`,
     });
     this.mesh = new THREE.Mesh(this.g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;

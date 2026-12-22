@@ -86,7 +86,7 @@ export class Me {
     if (C.ranged && mvd < 0 && tg === null) yaw = look;
     const n = ++this.n; this.doing = { n, a, A, el: 0, sp, h: 0, yaw, p, mvd, tg, walk: !!A.def?.walk }; this.comboEnd = 0; this.run = 0;
     g.net.send({ t: 'cast', n, a, y: yaw, p, at: Math.round(g.net.now()) });
-    this.av.cast(a, yaw, sp, { p, shapes: (k) => hitAt(A.hits, k)?.s, reach: (x, z, y, max) => { const e = g.stage.col.slide(x, z, y, max, 0.12); return Math.hypot(e.x - x, e.z - z); }, foes: (r) => this.foes.filter((f) => Math.hypot(f.x - this.x, f.z - this.z) < r).map((f) => ({ x: f.x, y: f.y, z: f.z, h: foeH(f) })),
+    this.av.cast(a, yaw, sp, { mine: true, p, shapes: (k) => hitAt(A.hits, k)?.s, reach: (x, z, y, max) => { const e = g.stage.col.slide(x, z, y, max, 0.12); return Math.hypot(e.x - x, e.z - z); }, foes: (r) => this.foes.filter((f) => Math.hypot(f.x - this.x, f.z - this.z) < r).map((f) => ({ x: f.x, y: f.y, z: f.z, h: foeH(f) })),
       onShot: (s, k) => { const H = hitAt(A.hits, k); if (H?.s.k === 'proj') this.flies.push({ s, h: k, n, r: H.s.r, pierce: !!H.s.pierce, seen: new Set(), x: this.x, z: this.z, pow: Math.min(1, H.m / 3) }); } });
     if (a === 'ult') g.cam.kick = 1; else if (a[0] === 's' && A.hits.length) g.cam.kick = 0.45;
     this.av.buffs.delete('veil'); return true;

@@ -19,7 +19,6 @@ export class Windows {
   readonly pages: Record<string, Page>; cur = ''; private arg = ''; private st: State = {}; private keep = new Map<string, State>(); private veil: HTMLElement | null = null; private main!: HTMLElement; private cash!: HTMLElement; private nav: HTMLElement | null = null; private askEl: HTMLElement | null = null; private pending = false;
   constructor(private g: Game, private root: HTMLElement, fog: Fog) { this.pages = { status: statusPage, skill: skillPage, bag: bagPage, army: armyPage, quest: questPage, map: mapPage(fog), friends: friendPage, gear: gearPage, help: helpPage, gate: gatePage, tea: teaPage, trader: traderPage, forge: forgePage, mirror: mirrorPage, duel: duelPage }; }
   get open() { return !!this.cur; }
-  /** หน้าต่างบังทั้งจอ (ซ่อนแถบด้านหลัง) */ get wide() { return this.pages[this.cur]?.kind !== 'side'; }
   private ctx(): Ctx {
     const g = this.g, H = g.hero!; return { g, h: H, d: g.me?.d ?? deriveHero(H), town: g.hub, arg: this.arg, st: this.st, draw: () => this.draw(), open: (i, a) => this.show(i, a), close: () => this.close(), send: (m) => g.net.send(m), ask: (t, y, f, b) => this.ask(t, y, f, b) };
   }

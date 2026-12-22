@@ -37,7 +37,8 @@ uniform float uTheatre; uniform vec2 uRes;
 vec3 cloth() {
   vec2 q = gl_FragCoord.xy / uRes - vec2( 0.5, 0.42 ); q.x *= uRes.x / uRes.y;
   float d = length( q );
-  vec3 c = mix( vec3( 2.1, 1.12, 0.42 ), vec3( 0.42, 0.10, 0.03 ), smoothstep( 0.05, 0.85, d ) );
+  // ตะเกียงหลังจอ: กลางอำพันนุ่ม ขอบแดงมืด ต่ำกว่าเกณฑ์ฟุ้งเพื่อให้เงาคมเต็มตัว
+  vec3 c = mix( vec3( 0.98, 0.52, 0.17 ), vec3( 0.66, 0.24, 0.06 ), smoothstep( 0.0, 0.34, d ) ); c = mix( c, vec3( 0.10, 0.018, 0.012 ), smoothstep( 0.28, 0.98, d ) );
   float weave = sin( gl_FragCoord.x * 1.7 ) * sin( gl_FragCoord.y * 1.7 );
   return c * ( 0.95 + 0.05 * weave );
 }`;
@@ -182,8 +183,8 @@ const FRAG_OUT = /* glsl */ `
       vec3 th = cloth();
     #else
       float hl = smoothstep( 0.35, 0.6, pierce( vRest * ( 2.6 / FX_SCALE ), vRestN ) );
-      vec3 th = mix( vec3( 0.012, 0.006, 0.008 ), cloth() * 0.85, hl * 0.8 );
-      th = mix( th, cloth() * 1.5, glowSlot );
+      vec3 th = mix( vec3( 0.008, 0.003, 0.005 ), cloth() * 0.9, hl * 0.75 );
+      th = mix( th, cloth() * 1.25, glowSlot * 0.8 );
     #endif
     outgoingLight = mix( outgoingLight, th, uTheatre );
   }

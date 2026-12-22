@@ -34,15 +34,16 @@ export class CamRig {
     if (H?.yaw !== undefined && this.back === null) this.back = this.yaw; if (!H && this.back !== null) { const d = angDiff(this.back, this.yaw); this.yaw += d * Math.min(1, dt * 6); if (Math.abs(d) < 0.02 || this.idle < 0.05) this.back = null; }
     if (H) { if (H.yaw !== undefined) this.yaw += angDiff(H.yaw, this.yaw) * Math.min(1, dt * 4); if (H.pitch !== undefined) this.pitch += (H.pitch - this.pitch) * Math.min(1, dt * 4); }
     const up = H?.up ?? 1.5 + (o.big ?? 0) * 0.55; this.up += (up - this.up) * Math.min(1, dt * 4); const fx0 = me.x, fy = me.y + this.up, fz = me.z;
-    if (!this.ready) { this.focus.set(fx0, fy, fz); this.ready = true; this.cur = this.dist; } const k = 1 - Math.exp(-dt * 16); this.focus.x += (fx0 - this.focus.x) * k; this.focus.z += (fz - this.focus.z) * k; this.focus.y += (fy - this.focus.y) * (1 - Math.exp(-dt * 9));
+    const first = !this.ready; if (first) { this.focus.set(fx0, fy, fz); this.ready = true; } const k = 1 - Math.exp(-dt * 16); this.focus.x += (fx0 - this.focus.x) * k; this.focus.z += (fz - this.focus.z) * k; this.focus.y += (fy - this.focus.y) * (1 - Math.exp(-dt * 9));
     const want = (H?.dist ?? this.dist) + (o.big ?? 0) * 2.6, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), dx = -sn * cp, dy = sp, dz = -cs * cp;
     // ไล่จากหัวไปหากล้อง หยุดก่อนถึงกำแพง
     let L = want; const wall = st.kind === 'gate' ? 6.6 : 0; for (let s = 0.5; s <= want; s += 0.22) { const x = this.focus.x + dx * s, y = this.focus.y + dy * s, z = this.focus.z + dz * s; if (solidAt(st.col, x, y, z, 0.22, wall) || y < st.yAt(x, z) + 0.22) { L = Math.max(0.9, s - 0.28); break; } }
-    this.cur = L < this.cur ? this.cur + (L - this.cur) * Math.min(1, dt * 22) : this.cur + (L - this.cur) * Math.min(1, dt * 3.4);
+    this.cur = first ? L : L < this.cur ? this.cur + (L - this.cur) * Math.min(1, dt * 22) : this.cur + (L - this.cur) * Math.min(1, dt * 3.4);
     this.sideK += ((H?.side ?? this.side * Math.min(1, this.cur / 4) * (o.big ? 0.4 : 1)) - this.sideK) * Math.min(1, dt * 6); const side = this.sideK, rx = -cs * side, rz = sn * side;
     c.position.set(this.focus.x + dx * this.cur + rx, Math.max(st.yAt(this.focus.x + dx * this.cur, this.focus.z + dz * this.cur) + 0.25, this.focus.y + dy * this.cur), this.focus.z + dz * this.cur + rz);
     const q = fx.shake * fx.shake, n = (a: number) => Math.sin(this.t * a) * 0.6 + Math.sin(this.t * a * 1.7 + 2) * 0.4;
     c.up.set(0, 1, 0); c.lookAt(this.focus.x + rx, this.focus.y + dy * 0.1, this.focus.z + rz); if (q > 0.0005) { c.rotateX(n(41) * q * 0.035); c.rotateY(n(37) * q * 0.035); c.rotateZ(n(29) * q * 0.03); c.position.x += n(47) * q * 0.12; c.position.y += n(43) * q * 0.12; }
-    this.kick *= Math.exp(-dt * 7); const F = 58 + (o.fast ?? 0) * 5 - this.kick * 7; if (Math.abs(F - this.fov) > 0.02) { this.fov += (F - this.fov) * Math.min(1, dt * 7); const wide = c.aspect < 1 ? 14 : 0; c.fov = this.fov + wide; c.updateProjectionMatrix(); }
+    // จอหนังใหญ่: พุ่งเข้าหาเงาทันที แล้วค่อยถอยกลับ
+    this.kick *= Math.exp(-dt * 7); const pop = fx.framing, F = pop ? 36 : 58 + (o.fast ?? 0) * 5 - this.kick * 7; if (Math.abs(F - this.fov) > 0.02) { this.fov += (F - this.fov) * Math.min(1, dt * (pop ? 30 : 6)); const wide = c.aspect < 1 ? 14 : 0; c.fov = this.fov + wide; c.updateProjectionMatrix(); }
   }
 }

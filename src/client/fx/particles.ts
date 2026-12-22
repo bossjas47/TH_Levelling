@@ -32,16 +32,16 @@ void main() { vP = position.xy; vC = iC.rgb; vK = floor( iC.w ); vA = fract( iC.
       fragmentShader: /* glsl */ `varying vec2 vP; varying vec3 vC; varying float vK; varying float vA; varying float vS; uniform float uTheatre;
 float h( vec2 p ) { p = fract( p * vec2( 123.34, 345.45 ) ); p += dot( p, p + 34.345 ); return fract( p.x * p.y ); }
 float n( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h( i ), h( i + vec2( 1, 0 ) ), f.x ), mix( h( i + vec2( 0, 1 ) ), h( i + vec2( 1, 1 ) ), f.x ), f.y ); }
-void main() { float r = length( vP ), a = 0.0, o = 0.0; vec3 c = vC;
-  if ( vK == 0.0 ) { a = pow( max( 0.0, 1.0 - r ), 2.2 ) * vA; }
-  else if ( vK == 1.0 ) { float w = 1.0 - abs( vP.x ), l = 1.0 - abs( vP.y ); a = smoothstep( 0.0, 0.5, w * smoothstep( 0.0, 0.8, l ) ) * vA; c = mix( vC, vec3( 1.3 ), smoothstep( 0.5, 1.0, w ) * vA ); }
-  else if ( vK == 2.0 ) { float e = 0.62 + 0.34 * n( vec2( atan( vP.y, vP.x ) * 1.6 + vS * 20.0, vS * 9.0 ) ); a = smoothstep( e, e - 0.05, r ) * step( 1.0 - vA, 0.15 + n( vP * 3.0 + vS * 30.0 ) ); o = 1.0; }
-  else if ( vK == 3.0 ) { vec2 q = abs( vP ); float s = max( 0.0, 1.0 - q.x * 7.0 * ( 1.0 + q.y * 3.0 ) ) * ( 1.0 - q.y ) + max( 0.0, 1.0 - q.y * 7.0 * ( 1.0 + q.x * 3.0 ) ) * ( 1.0 - q.x ); a = ( s + 0.8 * pow( max( 0.0, 1.0 - r ), 3.0 ) ) * vA; c = mix( vC, vec3( 1.4 ), min( 1.0, s ) ); }
-  else if ( vK == 4.0 ) { float w = abs( vP.y ) / max( 0.02, 1.0 - vP.x * vP.x ); a = smoothstep( 1.0, 0.55, w ) * vA; c = mix( vC * 1.3, vec3( 1.6 ), smoothstep( 0.6, 0.2, w ) ); }
-  else if ( vK == 5.0 ) { a = step( abs( vP.x ), 0.55 + 0.3 * vP.y ) * step( abs( vP.y ), 0.8 ) * vA; o = 0.7; }
-  else if ( vK == 6.0 ) { a = smoothstep( 0.16, 0.02, abs( r - 0.82 ) ) * vA; }
-  else if ( vK == 7.0 ) { float e = 0.70 + 0.28 * n( vec2( atan( vP.y, vP.x ) * 1.3 + vS * 30.0, vS * 5.0 ) ); float m = smoothstep( e, e - 0.06, r ); c = vC * mix( 0.55, 1.0, step( 0.1, dot( vP, vec2( -0.5, 0.75 ) ) + 0.25 * n( vP * 4.0 + vS * 11.0 ) ) ); a = m * step( 1.0 - vA, 0.1 + n( vP * 2.6 + vS * 17.0 ) ); o = 1.0; }
-  else if ( vK == 8.0 ) { a = step( abs( vP.x ) + abs( vP.y ), 0.9 ) * vA; c = vC * 1.5; }
+void main() { float K = floor( vK + 0.5 ); float r = length( vP ), a = 0.0, o = 0.0; vec3 c = vC;
+  if ( K == 0.0 ) { a = pow( max( 0.0, 1.0 - r ), 2.2 ) * vA; }
+  else if ( K == 1.0 ) { float w = 1.0 - abs( vP.x ), l = 1.0 - abs( vP.y ); a = smoothstep( 0.0, 0.5, w * smoothstep( 0.0, 0.8, l ) ) * vA; c = mix( vC, vec3( 1.3 ), smoothstep( 0.5, 1.0, w ) * vA ); }
+  else if ( K == 2.0 ) { float e = 0.62 + 0.34 * n( vec2( atan( vP.y, vP.x ) * 1.6 + vS * 20.0, vS * 9.0 ) ); a = smoothstep( e, e - 0.05, r ) * step( 1.0 - vA, 0.15 + n( vP * 3.0 + vS * 30.0 ) ); o = 1.0; }
+  else if ( K == 3.0 ) { vec2 q = abs( vP ); float s = max( 0.0, 1.0 - q.x * 7.0 * ( 1.0 + q.y * 3.0 ) ) * ( 1.0 - q.y ) + max( 0.0, 1.0 - q.y * 7.0 * ( 1.0 + q.x * 3.0 ) ) * ( 1.0 - q.x ); a = ( s + 0.8 * pow( max( 0.0, 1.0 - r ), 3.0 ) ) * vA; c = mix( vC, vec3( 1.4 ), min( 1.0, s ) ); }
+  else if ( K == 4.0 ) { float w = abs( vP.y ) / max( 0.02, 1.0 - vP.x * vP.x ); a = smoothstep( 1.0, 0.55, w ) * vA; c = mix( vC * 1.3, vec3( 1.6 ), smoothstep( 0.6, 0.2, w ) ); }
+  else if ( K == 5.0 ) { a = step( abs( vP.x ), 0.55 + 0.3 * vP.y ) * step( abs( vP.y ), 0.8 ) * vA; o = 0.7; }
+  else if ( K == 6.0 ) { a = smoothstep( 0.16, 0.02, abs( r - 0.82 ) ) * vA; }
+  else if ( K == 7.0 ) { float e = 0.70 + 0.28 * n( vec2( atan( vP.y, vP.x ) * 1.3 + vS * 30.0, vS * 5.0 ) ); float m = smoothstep( e, e - 0.06, r ); c = vC * mix( 0.55, 1.0, step( 0.1, dot( vP, vec2( -0.5, 0.75 ) ) + 0.25 * n( vP * 4.0 + vS * 11.0 ) ) ); a = m * step( 1.0 - vA, 0.1 + n( vP * 2.6 + vS * 17.0 ) ); o = 1.0; }
+  else if ( K == 8.0 ) { a = step( abs( vP.x ) + abs( vP.y ), 0.9 ) * vA; c = vC * 1.5; }
   else { float jit = ( n( vec2( vP.y * 5.0 + vS * 60.0, vS * 31.0 ) ) - 0.5 ) * 1.4 + ( n( vec2( vP.y * 13.0 + vS * 60.0, vS * 7.0 ) ) - 0.5 ) * 0.7; float w = abs( vP.x - jit * ( 1.0 - vP.y * vP.y ) ); a = ( smoothstep( 0.22, 0.03, w ) + 0.35 * smoothstep( 0.7, 0.0, w ) ) * vA; c = mix( vC, vec3( 1.6 ), smoothstep( 0.12, 0.02, w ) ); }
   if ( a < 0.004 ) discard; c = mix( c, vec3( 0.02, 0.01, 0.01 ), uTheatre ); o = mix( o, 1.0, uTheatre );
   gl_FragColor = vec4( c * a, a * o ); }`,

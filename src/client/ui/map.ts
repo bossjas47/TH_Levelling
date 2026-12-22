@@ -64,7 +64,7 @@ export function drawMap(c: CanvasRenderingContext2D, W: number, H: number, g: Ga
   if (st.kind === 'hub') for (const s of SPOTS) {
     if (s.act === 'dummy' && !o.full) continue; const G = s.gate ? GATES[s.gate as GateId] : null, live = G && g.gates.some((q) => q.g === G.id), rim = !o.full && G ? Math.min(W, H) / 2 - px(9) : 0, [a, b] = P(s.x, s.z);
     if (G) { const [x, y] = put('door', G.color, s.x, s.z, live ? 27 : 21, rim); c.font = `700 ${px(12)}px Kanit`; c.textAlign = 'center'; c.lineWidth = px(3); c.strokeStyle = '#0a0711'; c.strokeText(G.id, x, y + px(4)); c.fillStyle = '#fff'; c.fillText(G.id, x, y + px(4)); } else put(SPOT_ICON[s.act]!, s.id === o.hot ? '#ffffff' : '#ffcf7a', s.x, s.z, o.full ? 24 : 18);
-    if (o.full) { label(G ? `${G.name}` : s.name, a, b + px(25), G ? G.color : '#f6ecdb'); pins.push({ id: s.id, sx: a, sy: b }); }
+    if (o.full) { if (G || s.act === 'boat' || s.act === 'train' || s.id === o.hot) label(G ? `${G.name}` : s.name, a, b + px(25), G ? G.color : '#f6ecdb'); pins.push({ id: s.id, sx: a, sy: b }); }
   }
   if (st instanceof GateStage) {
     const D = st.dun, near = fog.near(D); for (const r of D.rooms) { const seen = fog.seen.has(r.id); if (r.kind === 'boss' && (seen || near.has(r.id))) put('skull', '#ff7568', D.arena.x, D.arena.z, 24); if (!seen) continue; if (r.kind === 'elite' && st.state[r.id] !== 2) put('skull', '#ffcf7a', r.x, r.z, 17); }

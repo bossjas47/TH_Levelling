@@ -40,7 +40,7 @@ vec4 warn( float d, float g, float p ) {
   vec3 M = vC.rgb; vec3 c = M * ( 0.16 + 0.20 * hat + 0.26 * glow + fill * 0.36 ); c += ( M * 1.1 + 0.55 ) * edge + ( M * 0.9 + 0.45 ) * front; float hot = smoothstep( 0.86, 1.0, p ); c += ( M + 0.5 ) * hot * 0.55;
   return vec4( c, 0.30 + 0.24 * fill + 0.3 * edge ) * in1; }
 void main() {
-  float K = vB.x, R = vB.y, W = vB.z, p = vB.w, r = length( q ), a = atan( q.x, q.y ), A = vC.a; vec3 C = vC.rgb; vec4 o = vec4( 0.0 );
+  float K = floor( vB.x + 0.5 ), R = vB.y, W = vB.z, p = vB.w, r = length( q ), a = atan( q.x, q.y ), A = vC.a; vec3 C = vC.rgb; vec4 o = vec4( 0.0 );
   if ( K == 0.0 ) { float d = R - r; if ( W < 6.2 ) d = min( d, ( W * 0.5 - abs( a ) ) * r ); o = warn( d, r / R, p ); }
   else if ( K == 1.0 ) { float d = min( min( W * 0.5 - abs( q.x ), R - q.y ), q.y ); o = warn( d, q.y / R, p ); }
   else if ( K == 2.0 ) o = warn( R - r, r / R, p );
@@ -50,7 +50,7 @@ void main() {
     float sq = 0.0; for ( int i = 0; i < 2; i ++ ) { float c = cos( -t * 0.8 + float( i ) * 0.7854 ), z = sin( -t * 0.8 + float( i ) * 0.7854 ); vec2 u = abs( vec2( q.x * c - q.y * z, q.x * z + q.y * c ) ); sq += ln( max( u.x, u.y ) - R * 0.42, 0.014 ); } s += sq;
     o = vec4( C * ( s * 1.15 + 0.10 * in1 + 0.22 * smoothstep( 0.7, 1.0, x ) * in1 ), 0.10 * in1 ); }
   else if ( K == 5.0 ) { float k = n( vec2( a * 3.0 + vS * 30.0, 1.0 ) ), l = R * ( 0.55 + 0.45 * k ); float cr = smoothstep( 0.05, 0.0, abs( fract( a * 1.75 + 0.12 * n( q * 2.0 + vS ) * 6.0 + vS ) - 0.5 ) * r * 0.55 - 0.02 * ( 1.0 - r / l ) ) * step( r, l ); float sc = smoothstep( 1.0, 0.2, r / ( R * 0.75 ) ) * 0.5; float ht = 1.0 - p; o = vec4( C * cr * ht * ht * 1.2, max( cr * 0.85, sc * ( 0.6 + 0.4 * n( q * 3.0 ) ) ) * min( 1.0, ht * 2.0 ) ); }
-  else if ( K == 6.0 ) { float e = R * ( 0.88 + 0.12 * n( vec2( a * 3.0, uTime * 1.4 + vS * 9.0 ) ) ), in1 = smoothstep( e, e - 0.12, r ); float f = n( q * 1.5 + vec2( vS * 20.0, -uTime * 1.3 ) ) * 0.65 + n( q * 3.4 - vec2( 0.0, uTime * 2.2 ) ) * 0.35; vec3 c = mix( C * 0.22, C * 0.9, step( 0.46, f ) ); c = mix( c, C * 0.6 + vec3( 0.9, 0.7, 0.3 ), step( 0.60, f ) ); c += C * 0.9 * smoothstep( 0.35, 0.0, abs( r - e + 0.12 ) ); o = vec4( c, 0.55 ) * in1; }
+  else if ( K == 6.0 ) { float e = R * ( 0.88 + 0.12 * n( vec2( a * 3.0, uTime * 1.4 + vS * 9.0 ) ) ), in1 = smoothstep( e, e - 0.12, r ); float f = n( q * 1.5 + vec2( vS * 20.0, -uTime * 1.3 ) ) * 0.65 + n( q * 3.4 - vec2( 0.0, uTime * 2.2 ) ) * 0.35; vec3 c = mix( C * 0.07, C * 0.30, step( 0.47, f ) ); c = mix( c, C * 0.42 + vec3( 0.34, 0.24, 0.08 ), step( 0.63, f ) ); c += C * 0.7 * smoothstep( 0.22, 0.0, abs( r - e + 0.12 ) ); o = vec4( c, 0.5 ) * in1; }
   else if ( K == 7.0 ) { float x = r / R, in1 = smoothstep( 1.0, 0.99, x ); float pul = fract( uTime * 0.6 ); float s = ln( r - R * 0.97, 0.05 ) + ln( r - R * pul, 0.03 ) * ( 1.0 - pul ); float pe = abs( cos( a * 4.0 + uTime * 0.3 ) ) * 0.34 + 0.40; s += ln( r - R * pe, 0.025 ) * 0.9 + ln( r - R * ( pe * 0.55 ), 0.02 ) * 0.7; o = vec4( C * ( s + 0.13 * in1 ), 0.05 * in1 ); }
   else if ( K == 8.0 ) { float t = a + uTime * 1.6, s = ln( r - R, 0.035 ) * step( 0.25, fract( t / 6.28318 * 4.0 ) ); float d = ln( r - R * 0.84, 0.015 ); o = vec4( C * ( s * 1.3 + d * 0.5 ), 0.25 * s ); }
   else if ( K == 9.0 ) { float x = r / R; float s = ln( r - R * 0.96, 0.03 ) + ln( abs( sin( a * 4.0 + uTime ) ) * r - R * 0.30, 0.02 ) * step( r, R ) * step( R * 0.2, r ) + ln( r - R * 0.25, 0.03 ); o = vec4( C * ( s + 0.12 * step( x, 1.0 ) ), 0.18 * step( x, 1.0 ) ); }

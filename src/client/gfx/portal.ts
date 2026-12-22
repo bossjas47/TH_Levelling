@@ -1,6 +1,7 @@
 /** ประตูเกต ม่านหนังกั้นห้อง เงาใต้ตัว และแท่นกลไก */
 import * as THREE from 'three';
 import { ENV_GLSL, env } from './env.ts';
+import { puppetTexture } from './puppet.ts';
 
 const V = /* glsl */ `varying vec2 vUv; varying vec3 vW; varying float vZ; void main() { vUv = uv; vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; vec4 mv = viewMatrix * w; vZ = -mv.z; gl_Position = projectionMatrix * mv; }`;
 
@@ -36,20 +37,19 @@ export class Curtain {
   constructor(readonly door: { x: number; z: number; yaw: number; w: number }, h = 5) {
     this.u = { value: 0 };
     const m = new THREE.ShaderMaterial({
-      transparent: true, side: THREE.DoubleSide, toneMapped: false, fog: false, uniforms: { ...env, uK: this.u, uW: { value: new THREE.Vector2(door.w, h) } }, vertexShader: V,
-      fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vW; varying float vZ; uniform float uK; uniform vec2 uW;
+      transparent: true, side: THREE.DoubleSide, toneMapped: false, fog: false, uniforms: { ...env, uK: this.u, uW: { value: new THREE.Vector2(door.w, h) }, uPup: { value: puppetTexture() }, uSeed: { value: Math.abs(Math.sin(door.x * 12.9 + door.z * 78.2)) } }, vertexShader: V,
+      fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vW; varying float vZ; uniform float uK; uniform vec2 uW; uniform sampler2D uPup; uniform float uSeed;
 ${ENV_GLSL}
-float bump( vec2 p, vec2 c, vec2 r ) { p = ( p - c ) / r; return 1.0 - smoothstep( 0.92, 1.0, length( p ) ); }
 void main() {
   float bottom = 1.0 - uK; if ( vUv.y < bottom ) discard;
   vec2 p = vec2( ( vUv.x - 0.5 ) * uW.x, ( vUv.y - bottom ) * uW.y ); float fall = p.y;
   float fold = sin( vUv.x * 60.0 + sin( vUv.y * 5.0 + uTime ) * 0.8 ) * 0.5 + 0.5;
   float g = exp( -length( ( vUv - vec2( 0.5, 0.45 ) ) * vec2( 1.7, 1.3 ) ) * 1.9 );
-  vec3 c = mix( vec3( 0.30, 0.055, 0.015 ), vec3( 1.55, 0.74, 0.22 ), g ) * ( 0.84 + 0.16 * fold ) * ( 0.94 + 0.06 * sin( uTime * 7.0 + sin( uTime * 3.1 ) * 2.0 ) );
+  vec3 c = mix( vec3( 0.17, 0.03, 0.01 ), vec3( 1.02, 0.46, 0.12 ), g ) * ( 0.84 + 0.16 * fold ) * ( 0.94 + 0.06 * sin( uTime * 7.0 + sin( uTime * 3.1 ) * 2.0 ) );
   // เงาหนังเดินผ่านหลังม่าน
-  float s = 0.0; for ( int i = 0; i < 3; i++ ) { float k = float( i ); float x = mod( uTime * ( 0.35 + k * 0.12 ) * ( mod( k, 2.0 ) < 0.5 ? 1.0 : -1.0 ) + k * 3.3, uW.x + 3.0 ) - uW.x * 0.5 - 1.5; vec2 q = vec2( p.x - x, vUv.y * uW.y ); float bob = abs( sin( uTime * 3.0 + k ) ) * 0.1;
-    s = max( s, bump( q, vec2( 0.0, 1.05 + bob ), vec2( 0.42, 0.85 ) ) ); s = max( s, bump( q, vec2( 0.05, 2.05 + bob ), vec2( 0.26, 0.30 ) ) ); s = max( s, bump( q, vec2( 0.05, 2.5 + bob ), vec2( 0.10, 0.42 ) ) ); s = max( s, bump( q, vec2( 0.55, 1.5 + bob ), vec2( 0.5, 0.10 ) ) ); }
-  c = mix( c, vec3( 0.03, 0.006, 0.008 ), s * 0.82 );
+  float s = 0.0; for ( int i = 0; i < 3; i++ ) { float k = float( i ), dir = mod( k, 2.0 ) < 0.5 ? 1.0 : -1.0, wid = 3.1 + k * 0.35; float x = mod( uTime * ( 0.32 + k * 0.1 ) * dir + k * 3.7 + uSeed * 5.0, uW.x + 5.0 ) - uW.x * 0.5 - 2.5;
+    vec2 q = vec2( ( p.x - x ) * dir / wid + 0.5, ( vUv.y * uW.y - 0.42 - abs( sin( uTime * 2.6 + k * 2.0 ) ) * 0.07 ) / wid + 0.05 ); if ( q.x > 0.01 && q.x < 0.99 && q.y > 0.0 && q.y < 1.0 ) s = max( s, texture2D( uPup, vec2( ( floor( mod( k + uSeed * 4.0, 4.0 ) ) + q.x ) * 0.25, q.y ) ).r ); }
+  c = mix( c, vec3( 0.03, 0.006, 0.008 ), smoothstep( 0.3, 0.6, s ) * 0.88 );
   float hem = smoothstep( 0.34, 0.30, fall ); c = mix( c, vec3( 0.045, 0.014, 0.018 ), hem ); c += vec3( 1.7, 0.95, 0.30 ) * smoothstep( 0.03, 0.0, abs( fall - 0.33 ) );
   c = mix( c, vec3( 0.045, 0.014, 0.018 ), smoothstep( 0.30, 0.18, 0.0 + min( vUv.x, 1.0 - vUv.x ) * uW.x ) );
   gl_FragColor = vec4( finish( c, vZ ), 1.0 );

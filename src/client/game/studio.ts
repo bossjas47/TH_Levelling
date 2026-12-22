@@ -33,7 +33,7 @@ void main() {
   vec3 c = mix( vec3( 1.25, 0.6, 0.17 ), vec3( 0.4, 0.095, 0.02 ), smoothstep( 0.02, 0.34, d ) ); c = mix( c, vec3( 0.018, 0.005, 0.006 ), smoothstep( 0.27, 0.62, d ) );
   c *= 0.93 + 0.07 * sin( vUv.x * 38.0 + sin( vUv.y * 5.0 + uTime * 0.35 ) * 1.3 ); c *= 0.965 + 0.035 * step( 0.5, fract( vUv.x * 420.0 ) ) + 0.02 * step( 0.5, fract( vUv.y * 240.0 ) );
   vec2 b = min( vUv, 1.0 - vUv ) * vec2( 11.0, 5.8 ); float e = min( b.x, b.y ); vec2 q = vec2( vUv.x * 11.0, vUv.y * 5.8 ) * 2.6; vec2 g = fract( q ) - 0.5; float lot = step( abs( g.x ) + abs( g.y ), 0.3 ) - step( abs( g.x ) + abs( g.y ), 0.14 );
-  float rim = step( e, 0.44 ); c = mix( c, c * ( 0.1 + 0.85 * lot * step( 0.03, e ) * step( e, 0.4 ) ), rim ); c = mix( c, uC * 0.28, 0.13 * smoothstep( 0.1, 0.7, d ) );
+  float rim = step( e, 0.44 ); c = mix( c, c * ( 0.1 + 0.85 * lot * step( 0.03, e ) * step( e, 0.4 ) ), rim ); c += uC * 0.02 * smoothstep( 0.2, 0.7, d );
   gl_FragColor = vec4( c * fl, 1.0 );
 }`;
 const FLOOR_F = /* glsl */ `varying vec2 vUv; uniform vec3 uC; uniform float uTime;

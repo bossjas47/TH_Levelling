@@ -13,7 +13,7 @@ import { type Shot, Ribbon } from '../fx/solids.ts';
 import { Avatar, type PlayerKit } from '../gfx/avatar.ts';
 
 export interface Playing { a: ActSlot; el: number; sp: number; dur: number; cancel: number; tok: Token; move?: [number, number, number]; p?: [number, number] }
-export interface CastOpt { p?: [number, number]; skip?: number; reach: (x: number, z: number, yaw: number, max: number) => number; onShot?: (s: Shot, hit: number) => void; foes?: (r: number) => { x: number; y: number; z: number; h: number }[]; shapes?: (i: number) => Shape | undefined }
+export interface CastOpt { p?: [number, number]; skip?: number; reach: (x: number, z: number, yaw: number, max: number) => number; onShot?: (s: Shot, hit: number) => void; foes?: (r: number) => { x: number; y: number; z: number; h: number }[]; shapes?: (i: number) => Shape | undefined; /** ท่าของเราเอง */ mine?: boolean }
 
 const v = new THREE.Vector3(), a0 = new THREE.Vector3(), b0 = new THREE.Vector3();
 /** หาแกนใบอาวุธในพิกัดของกระดูก: ทิศที่ยาวใกล้เคียงกับปลายใบที่บันทึกไว้ */
@@ -61,7 +61,7 @@ export class Actor {
     const C = CLASSES[this.cls], H = a[0] === 'a' ? C.combo[a as 'a1'] : C.skills[a as 's1'].hits, tint = a[0] === 'a' ? undefined : C.skills[a as 's1'].tint;
     this.act = { a, el: (o.skip ?? 0) * sp, sp, dur: m.dur, cancel: m.cancel, tok, move: m.move, p: o.p };
     for (const q of this.ribs) { q.r.on = false; q.r.power = a === 'ult' ? 1.5 : a[0] === 's' ? 1.25 : 1; }
-    castFx({ fx: this.fx, cls: this.cls, a, tok, who: this, c: this.glow, tint, hits: m.hits.map((h) => Math.max(0, h / sp - (o.skip ?? 0))), dur: m.dur / sp, move: m.move && [m.move[0], m.move[1] / sp, m.move[2] / sp], shape: o.shapes ?? ((i) => hitAt(H, i)?.s), p: o.p, reach: o.reach, onShot: o.onShot, foes: o.foes });
+    castFx({ fx: this.fx, cls: this.cls, a, tok, who: this, c: this.glow, tint, hits: m.hits.map((h) => Math.max(0, h / sp - (o.skip ?? 0))), dur: m.dur / sp, move: m.move && [m.move[0], m.move[1] / sp, m.move[2] / sp], shape: o.shapes ?? ((i) => hitAt(H, i)?.s), p: o.p, reach: o.reach, onShot: o.onShot, foes: o.foes, mine: o.mine });
     return this.act;
   }
   stopAct(cancelFx = true) { if (!this.act) return; if (cancelFx && this.act.el < this.act.cancel) this.act.tok.live = false; this.act = null; for (const q of this.ribs) q.r.on = false; }

@@ -78,7 +78,7 @@ export class Mate {
 }
 
 export interface Opts { tier: Tier | 'auto'; all: number; sfx: number; mus: number; sens: number; invert: boolean; shake: number; theatre: boolean; dist: number; numbers: boolean }
-export const DEFAULTS: Opts = { tier: 'auto', all: 0.8, sfx: 0.9, mus: 0.55, sens: 1, invert: false, shake: 1, theatre: true, dist: 5.4, numbers: true };
+export const DEFAULTS: Opts = { tier: 'auto', all: 0.8, sfx: 0.9, mus: 0.55, sens: 1, invert: false, shake: 1, theatre: true, dist: 6, numbers: true };
 
 export class Game implements Host {
   readonly view: View; readonly net = new Net(); readonly sound = new Sound(); readonly input: Input; readonly fx: Fx; readonly units: Units; readonly cam: CamRig;
@@ -123,7 +123,7 @@ export class Game implements Host {
   };
   private play(real: number) {
     const me = this.me!, S = this.stage, fx = this.fx, v = this.view, now = this.net.now(), av = me.av, [lx, ly, wh] = this.input.look();
-    if (this.ui.wheel.open) this.ui.wheel.feed(lx, ly); else this.cam.look(lx, ly); if (wh && !this.ui.wheel.open) { this.opts.dist = this.cam.dist = clamp(this.cam.dist + wh * 0.4, 3.2, 8.5); }
+    if (this.ui.wheel.open) this.ui.wheel.feed(lx, ly); else this.cam.look(lx, ly); if (wh && !this.ui.wheel.open) { this.opts.dist = this.cam.dist = clamp(this.cam.dist + wh * 0.4, 3.2, 9.5); }
     let vis = real; if (fx.stop > 0) { fx.stop -= real; vis = real * 0.04; } const soft = me.slowmo > 0 ? real * 0.35 : vis;
     if (this.input.enabled) this.keys(me, real);
     me.frozen = this.frozen; if (this.hub) { const d = DUMMY(); me.combat = !!d && Math.hypot(d.x - me.x, d.z - me.z) < 8.5; av.combat = me.combat; }
