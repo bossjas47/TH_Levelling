@@ -2,35 +2,36 @@
  "height": 2.5,
  "radius": 0.62,
  "eye": 2.24,
- "walkSpeed": 1.73,
+ "walkSpeed": 2.37,
  "attacks": {
   "attack1": {
-   "dur": 1.75,
+   "dur": 1.8,
    "hit": [
-    0.84
+    0.87
    ],
    "shape": "slam",
-   "fwd": 2.1,
-   "range": 1.7
+   "fwd": 2.0,
+   "range": 1.9,
+   "radius": 1.9
   },
   "attack2": {
-   "dur": 1.7,
+   "dur": 1.77,
    "hit": [
-    0.8
+    0.87
    ],
    "shape": "arc",
-   "range": 3.1,
+   "range": 3.3,
    "arc": 200
   },
   "attack3": {
-   "dur": 1.75,
+   "dur": 2.0,
    "hit": [
-    0.74
+    0.8
    ],
    "shape": "charge",
    "range": 6.5,
    "width": 1.7,
-   "time": 0.55
+   "time": 0.5
   }
  }
 }

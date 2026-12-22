@@ -4,7 +4,7 @@ import { Collider as Col } from '../src/shared/collide.ts';
 import { type ActSlot, type ClassId, CLASSES, DODGE } from '../src/shared/data/classes.ts';
 import { itemScore } from '../src/shared/data/items.ts';
 import { DEFAULT_LOOK } from '../src/shared/data/look.ts';
-import { type GateId, MOB_IDS, MOB_META } from '../src/shared/data/mobs.ts';
+import { type GateId, MOB_IDS, MOB_META, slamOf } from '../src/shared/data/mobs.ts';
 import { type Derived, STATS } from '../src/shared/data/stats.ts';
 import { buildDungeon, type Dungeon } from '../src/shared/dungeon.ts';
 import { actOf, actSpeed, deriveHero, hitAt, unlocked } from '../src/shared/hero.ts';
@@ -88,7 +88,7 @@ export class Bot {
       case 'arc': case 'sweep': add(t(h), { k: 'arc', r: meta.range ?? 2.5, a: meta.arc ?? 120 }); break;
       case 'line': add(t(h), { k: 'line', r: meta.range ?? 5, w: meta.width ?? 1.6 }); break;
       case 'circle': add(t(h), { k: 'circle', r: meta.radius ?? meta.range ?? 3 }); break;
-      case 'slam': add(t(h), { k: 'circle', r: meta.radius ?? 2.4, fwd: meta.fwd ?? meta.range ?? 2 }); break;
+      case 'slam': add(t(h), { k: 'circle', ...slamOf(meta) }); break;
       case 'leap': if (m.p) add(t(h), { k: 'circle', r: meta.radius ?? 1.4 }, m.p[0]![0], m.p[0]![1]); break;
       case 'aoe': for (const p of m.p ?? []) add(t(h) + (meta.delay ?? 0.5) * 1000, { k: 'circle', r: meta.radius ?? 1.9 }, p[0], p[1]); break;
       case 'charge': add(t(h) + 150, { k: 'line', r: (meta.range ?? 10) + 1, w: meta.width ?? 2 }); break;

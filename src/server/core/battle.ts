@@ -1,7 +1,7 @@
 /** กติกาการรบทั้งหมด: ผู้เล่น ทหารเงา มอนสเตอร์ บอส (เซิร์ฟเวอร์เป็นคนคิดความเสียหาย) */
 import { type ActSlot, type BuffId, type DebuffId, DODGE, DOMAIN, type Extra, type Hit } from '../../shared/data/classes.ts';
 import { GOODS } from '../../shared/data/items.ts';
-import type { AtkMeta } from '../../shared/data/mobs.ts';
+import { type AtkMeta, slamOf } from '../../shared/data/mobs.ts';
 import { TITLES } from '../../shared/data/quests.ts';
 import { fieldCap, type Order, REFORM_SEC, reformCost, type Shadow, shadowStats } from '../../shared/data/shadows.ts';
 import { armour, expectHp } from '../../shared/data/stats.ts';
@@ -618,7 +618,7 @@ export abstract class Battle extends Zone {
     for (const n of this.npcs.values()) if (n.act && n.act.tg === tg && n.tier === 0 && !n.own) c++;
     return c < (this.players.size > 1 ? 2 : 3);
   }
-  private bite(n: Npc) { let b = 9; for (const k in n.meta.attacks) { const m = n.meta.attacks[k]!; if (m.shape === 'arc' || m.shape === 'line' || m.shape === 'sweep' || m.shape === 'circle' || m.shape === 'slam') b = Math.min(b, (m.range ?? m.radius ?? 2)); } return b === 9 ? 1.6 : b; }
+  private bite(n: Npc) { let b = 9; for (const k in n.meta.attacks) { const m = n.meta.attacks[k]!; if (m.shape === 'slam') { const q = slamOf(m); b = Math.min(b, q.fwd + q.r * 0.4); } else if (m.shape === 'arc' || m.shape === 'line' || m.shape === 'sweep' || m.shape === 'circle') b = Math.min(b, (m.range ?? m.radius ?? 2)); } return b === 9 ? 1.6 : b; }
 
   private pickAttack(n: Npc, gap: number): string | null {
     const l: [string, number][] = [];
@@ -628,7 +628,7 @@ export abstract class Battle extends Zone {
       switch (m.shape) {
         case 'arc': case 'sweep': case 'line': ok = gap < R * 0.86 - n.r * 0.5; break;
         case 'circle': ok = gap < R * 0.8 - n.r; break;
-        case 'slam': ok = gap < R + (m.radius ?? 0) * 0.5 - n.r * 0.5; break;
+        case 'slam': { const q = slamOf(m); ok = gap < q.fwd + q.r * 0.7 - n.r * 0.5; break; }
         case 'leap': ok = gap < R && gap > (n.tier === 0 ? 0 : 1.2); break;
         case 'charge': ok = gap < R * 0.95 && gap > 2.6; break;
         case 'projectile': ok = gap < R * 0.9 && gap > (n.def.role === 'melee' || n.tier > 0 ? 2.5 : 0); break;
@@ -667,12 +667,11 @@ export abstract class Battle extends Zone {
     let pts: [number, number][] | undefined;
     const simple = (S: Shape, k = kb) => { for (const h of m.hit) { const H = at(h); this.after(H, () => { if (!ok()) return; const x = n.x, z = n.z; this.strike(n, H, (px, pz, r) => inShape(S, x, z, yaw, px, pz, r), amt, k); }); } };
     switch (m.shape) {
-      case 'arc': case 'sweep':
+      case 'arc': case 'sweep': case 'line':
         if (m.lunge) for (const h of m.hit) act.mv.push({ a: at(h) - 180, b: at(h), dx: sn * m.lunge, dz: cs * m.lunge, last: 0 });
-        simple({ k: 'arc', r: m.range ?? 2.5, a: m.arc ?? 120 }); break;
-      case 'line': simple({ k: 'line', r: m.range ?? 5, w: m.width ?? 1.6 }); break;
+        simple(m.shape !== 'line' ? { k: 'arc', r: m.range ?? 2.5, a: m.arc ?? 120 } : { k: 'line', r: m.range ?? 5, w: m.width ?? 1.6 }); break;
       case 'circle': simple({ k: 'circle', r: m.radius ?? m.range ?? 3 }); break;
-      case 'slam': simple({ k: 'circle', r: m.radius ?? 2.4, fwd: m.fwd ?? m.range ?? 2 }); break;
+      case 'slam': simple({ k: 'circle', ...slamOf(m) }); break;
       case 'aoe': {
         const c = m.count ?? 3, R = m.radius ?? 1.9, foes = this.foes(n, (m.range ?? 12) + 4);
         pts = [];

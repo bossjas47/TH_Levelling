@@ -6,6 +6,8 @@ export interface AtkMeta {
   dur: number; hit: number[]; shape: AtkShape;
   range?: number; arc?: number; width?: number; fwd?: number; radius?: number; count?: number; delay?: number; speed?: number; spread?: number; time?: number; lunge?: number; air?: [number, number];
 }
+/** ท่าทุบ: ระยะไปข้างหน้ากับรัศมี (ใช้กฎเดียวกันทั้งตรวจโดนและลายเตือน) */
+export const slamOf = (m: AtkMeta) => ({ fwd: m.fwd ?? m.range ?? 2, r: m.radius ?? (m.fwd !== undefined ? m.range : undefined) ?? 2.4 });
 export interface MobMeta { height: number; radius: number; eye: number; walkSpeed: number; hover?: number; attacks: Record<string, AtkMeta> }
 export const MOB_META = raw.mobs as unknown as Record<string, MobMeta>;
 export interface ActMeta { hits: number[]; move?: [number, number, number]; cancel: number; dur: number }

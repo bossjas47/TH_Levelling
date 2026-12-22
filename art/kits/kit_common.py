@@ -681,11 +681,29 @@ def slab(p, o, slot, z=0.0, gap=0.03, bev=0.0, depth=0.03, edge=None, c=1.0, cb=
                 p.poly([(*q[i], z - depth), (*q[j], z - depth), (*t[j], z), (*t[i], z)], slot if edge is None else edge, [k * cb, k * cb, k, k])
 
 
-def sector(r0, r1, a0, a1, n=1, n0=None):
-    """แผ่นวงแหวน (x, y) ทวนเข็ม มุมเป็นองศา  a0, a1 = เลขเดียว หรือ (มุมที่ขอบใน, มุมที่ขอบนอก)"""
+def garc(r, a0, a1, step):
+    """จุดบนวงรัศมี r จากมุม a0 ถึง a1 โดยหักมุมเฉพาะที่พหุคูณของ step องศา: ทุกแผ่นที่ใช้ step เดียวกันจึงต่อกันสนิท"""
+    lo, hi = min(a0, a1), max(a0, a1)
+    g = [step * i for i in range(math.floor(lo / step) - 1, math.ceil(hi / step) + 2)]
+
+    def on(a):
+        i = math.floor(a / step + 1e-9)
+        p0, p1 = ((r * math.cos(math.radians(step * j)), r * math.sin(math.radians(step * j))) for j in (i, i + 1))
+        t = a / step - i
+        d0, d1 = math.sin(math.radians(step * t)), math.sin(math.radians(step * (1 - t)))
+        w = d0 / max(d0 + d1, 1e-9)
+        return (p0[0] + (p1[0] - p0[0]) * w, p0[1] + (p1[1] - p0[1]) * w)
+    A = [lo] + [q for q in g if lo + 0.6 < q < hi - 0.6] + [hi]
+    P = [on(q) for q in A]
+    return P if a1 >= a0 else P[::-1]
+
+
+def sector(r0, r1, a0, a1, step=7.5):
+    """แผ่นวงแหวน (x, y) ทวนเข็ม มุมเป็นองศา  a0, a1 = เลขเดียว หรือ (มุมที่ขอบใน, มุมที่ขอบนอก)  คืน (จุด, จำนวนช่วงของโค้งนอก)"""
     i0, o0 = a0 if hasattr(a0, "__len__") else (a0, a0)
     i1, o1 = a1 if hasattr(a1, "__len__") else (a1, a1)
-    return arcpts(0, 0, r1, o0, o1, n) + arcpts(0, 0, r0, i1, i0, n if n0 is None else n0)
+    o = garc(r1, o0, o1, step)
+    return o + garc(r0, i1, i0, step), len(o) - 1
 
 
 # ================================================================ ของประกอบ
@@ -713,6 +731,35 @@ def wheel(p, r, w, seg, slot, spokes=3, d=0.06, hub=0.22, c=1.0, ph=0.0, y=0.0):
         q = (math.cos(a) * (r - w * 0.5), math.sin(a) * (r - w * 0.5))
         stroke(p, [(0, 0), q], w * 0.8, slot, y - d * 0.7, c=c * 0.85)
     fill(p, circle(0, 0, r * hub, 6), slot, c, y - d * 1.15)
+
+
+def light_disc(p, x, z, r, slot, c=(0.055, 0.10, 0.19), y=-0.004, ph=0.2, sq=1.0):
+    """วงแสงไฟบนผนังแบบตัดชั้น (สีเรืองแสงหรี่ จึงคงสีของหลอดได้แม้แสงหลักเป็นสีอื่น)  c = ความสว่างต่อชั้น จากนอกเข้าใน"""
+    rr, m = p.rng, len(c)
+    for k, cc in enumerate(c):
+        q, n = ((1.0, 0.68, 0.36) if m == 3 else (1.0, 0.52))[k], 11 - 2 * k
+        fill(p, [(x + r * q * rr.uniform(0.94, 1.06) * math.cos(a), z + r * q * sq * rr.uniform(0.94, 1.06) * math.sin(a)) for a in np.linspace(ph + k, ph + k + TAU, n + 1)[:-1]], slot, cc, y - 0.004 * k)
+
+
+def clock(p, r, face, rim, tick, hand, y=0.0, d=0.06, n=13, seg=13, minute=-5.5, hour=-0.4, c=1.0, tc=1.0, hub=None, major=True):
+    """หน้าปัดหันหน้า −Y ขีด n ขีด ไม่มีตัวเลข  เข็มค้างก่อนถึงหนึ่งนาที  มุมเข็มเป็นองศาจากบนสุด ตามเข็ม = บวก (~seg*5 + n*2 + 10 tris)"""
+    ph = math.pi / 2
+    o, i = circle(0, 0, r, seg, ph), circle(0, 0, r * 0.90, seg, ph)
+    for k in range(seg):
+        j = (k + 1) % seg
+        p.poly([(o[k][0], y - d, o[k][1]), (o[j][0], y - d, o[j][1]), (i[j][0], y - d, i[j][1]), (i[k][0], y - d, i[k][1])], rim, 1.0)
+        p.poly([(o[k][0], y, o[k][1]), (o[j][0], y, o[j][1]), (o[j][0], y - d, o[j][1]), (o[k][0], y - d, o[k][1])], rim, 0.75)
+    fill(p, i, face, c, y - d * 0.72)
+    for k in range(n):
+        a = math.pi / 2 - TAU * k / n
+        q0, w = (0.66 if k == 0 or not major else 0.72), (0.085 if k == 0 else 0.055)
+        u, v = math.cos(a), math.sin(a)
+        fill(p, [(r * (q0 * u - w * v), r * (q0 * v + w * u)), (r * (q0 * u + w * v), r * (q0 * v - w * u)), (r * (0.85 * u + w * v), r * (0.85 * v - w * u)), (r * (0.85 * u - w * v), r * (0.85 * v + w * u))], tick, tc, y - d * 0.80)
+    for deg, L, w, e in ((hour, 0.42, 0.11, 0.0), (minute, 0.70, 0.065, 0.05)):
+        a = math.pi / 2 - math.radians(deg)
+        u, v = math.cos(a), math.sin(a)
+        fill(p, [(-r * 0.12 * u - w * 0.5 * r * v, -r * 0.12 * v + w * 0.5 * r * u), (-r * 0.12 * u + w * 0.5 * r * v, -r * 0.12 * v - w * 0.5 * r * u), (r * L * u + w * 0.35 * r * v, r * L * v - w * 0.35 * r * u), (r * L * u - w * 0.35 * r * v, r * L * v + w * 0.35 * r * u)], hand, 1.0, y - d * (0.90 + e))
+    fill(p, circle(0, 0, r * 0.075, 5), hand if hub is None else hub, 1.0, y - d * 1.02)
 
 
 def ring(p, r0, r1, seg, slot, y=0.0, c=1.0, a0=0.0, a1=360.0, c1=None):

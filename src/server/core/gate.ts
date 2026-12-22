@@ -251,7 +251,7 @@ export class GateZone extends Battle {
   private corpse(n: Npc, ms: number) {
     const c: Corpse = { id: this.id16(), k: n.kind, x: n.x, z: n.z, lv: n.lv, end: this.now + ms, tries: new Map() };
     this.corpses.set(c.id, c);
-    this.bcast({ t: 'corpse', id: c.id, k: [...Object.keys(MOBS)].indexOf(n.kind), x: r2(n.x), z: r2(n.z), lv: n.lv, tier: n.tier, s: ms / 1000 });
+    this.bcast({ t: 'corpse', id: c.id, of: n.id, k: [...Object.keys(MOBS)].indexOf(n.kind), x: r2(n.x), z: r2(n.z), lv: n.lv, tier: n.tier, s: ms / 1000 });
   }
   private carve(p: Player, id: number, q: 0 | 1 | 2) {
     const c = this.corpses.get(id), h = p.hero;

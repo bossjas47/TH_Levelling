@@ -416,17 +416,17 @@ def mix(p, q, w):
 class Fighter(A.Humanoid):
     """หุ่นท่าทางที่ชายผ้า (coat1-2) กับผม (hair1-2) สะบัดตามแรงเหวี่ยงของท่าเอง: จำลองลูกตุ้มสองท่อนทุกเฟรม"""
     CHAIN = (("hips", "coat1", "coat2", 62.0, 7.5, 0.03), ("head", "hair1", "hair2", 90.0, 9.0, 0.10))
-    TOP = -0.10, 0.20                                                  # ปลายผ้าปลิวขึ้นได้สูงสุด (ท่อนบน ท่อนล่าง)
+    TOP, SIDE = (-0.10, 0.20), 1.0                                     # ปลายผ้าปลิวขึ้นได้สูงสุด (ท่อนบน ท่อนล่าง) และเหวี่ยงข้างได้แค่ไหน
 
     def bake(self, name, fr):
         loop = name in ("cidle", "crun")
         fr = [(dict(c), dict(fk or {})) for c, fk in fr]
-        for k in ("rf", "lf") if name != "crun" else ():                # เท้าที่เลื่อนไปตามพื้นต้องยกก้าว ไม่ไถล
+        for side, k in enumerate(("rf", "lf")) if name != "crun" else ():  # เท้าที่เลื่อนไปตามพื้นต้องยกก้าว ไม่ไถล (ช่อง pin = (ขวา, ซ้าย) เท้าที่เป็นจุดหมุน ไม่ต้องยก)
             X = np.array([c[k] for c, _ in fr], float)
             v = np.linalg.norm(np.diff(X[:, :2], axis=0), axis=1)
             up = np.sqrt(np.concatenate([[0], v]) * np.concatenate([v, [0]]))
             for i, (c, _) in enumerate(fr):
-                if up[i] > 0.012 and X[i, 2] < 0.20:
+                if up[i] > 0.012 and X[i, 2] < 0.20 and c.get("pin", (0, 0))[side] < 0.5:
                     c[k] = (X[i, 0], X[i, 1], X[i, 2] + min(0.055, (up[i] - 0.012) * 1.1))
         fm = [frames({**A.DEFAULT, **c}) for c, _ in fr]
         n = len(fr)
@@ -453,13 +453,16 @@ class Fighter(A.Humanoid):
                     v2 = v2 + (k * 0.8 * (x1 + A._n(d2) * L2 - x2) - cd * 0.8 * v2) * h
                     D = fm[i][par][1]
                     n1, n2 = x1 + v1 * h, x2 + v2 * h
+                    lo_ = self.clear(fr[i][0], J, D, lo) if par == "hips" else lo
                     a = D.T @ A._n(n1 - J)
-                    a[1] = max(a[1], lo)                       # ไม่ทะลุเข้าตัว
+                    a[1] = max(a[1], lo_)                      # ไม่ทะลุเข้าตัว
                     a[2] = min(a[2], self.TOP[0])
+                    a[0] = min(max(a[0], -self.SIDE), self.SIDE)
                     n1 = J + D @ A._n(a) * L1
                     a = D.T @ A._n(n2 - n1)
-                    a[1] = max(a[1], lo - 0.03)
+                    a[1] = max(a[1], lo_ - 0.03)
                     a[2] = min(a[2], self.TOP[1])
+                    a[0] = min(max(a[0], -self.SIDE), self.SIDE)
                     n2 = n1 + D @ A._n(a) * L2
                     n2[2] = max(n2[2], 0.05)
                     v1, v2, x1, x2 = (n1 - x1) / h, (n2 - x2) / h, n1, n2
@@ -478,6 +481,10 @@ class Fighter(A.Humanoid):
 
     def write(self, name, fr):
         return super().bake(name, fr)
+
+    def clear(self, c, J, D, lo):
+        """ชายผ้าต้องเอนหลังอย่างน้อยเท่าไรในท่านี้ (คลาสที่ชายยาวใช้หลบขาที่เตะไปข้างหลัง)"""
+        return lo
 
 
 # ท่าเตรียม: การ์ดสูง ศอกกาง เท้าซ้ายนำ ส้นหลังเขย่ง

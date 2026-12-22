@@ -9,7 +9,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit_common import (Piece, arcpts, bez, cable, canopy, ccw, chamfer, chunk, circle, crack, crate, drip, fill, floor, glyph, inset, jag, np,  # noqa: E402,F401
+from kit_common import (Piece, arcpts, bez, cable, canopy, ccw, chamfer, chunk, circle, crack, crate, drip, fill, floor, glyph, inset, jag, light_disc, np,  # noqa: E402,F401
                         octa, panel, ring, run, sector, slab, stool, stroke, tideline, tiles, unit, wheel)
 
 NAME = "kit_E"
@@ -49,15 +49,22 @@ def base(p, c=0.55):
     p.poly([(-2, -2, -0.035), (2, -2, -0.035), (2, 2, -0.035), (-2, 2, -0.035)], GAP, c)
 
 
-def puddle(p, x, y, r, sq=0.62, rz=0.0, z=0.004, pts=None, c=1.0):
-    """แอ่งน้ำรูปอิสระ (ใช้ช่องเรืองแสงหรี่ จึงเป็นน้ำใสสะท้อนแสงเท่ากันทุกที่): คราบเปียก ผิวน้ำไล่เงา ริ้วสะท้อนไฟ (~28 tris)"""
-    o = pts or [(-1.0, -0.15), (-0.62, -0.62), (-0.05, -0.50), (0.45, -0.78), (0.98, -0.30), (0.80, 0.22), (1.06, 0.66), (0.42, 0.88), (-0.10, 0.55), (-0.70, 0.72)]
-    o = [(a * r, b * r * sq) for a, b in o]
+def puddle(p, x, y, r, sq=0.60, rz=0.0, z=0.004, c=1.0):
+    """แอ่งน้ำนิ่ง (ช่องเรืองแสงหรี่ จึงดูเป็นน้ำสะท้อนไฟเท่ากันทุกที่): คราบเปียก ผิวน้ำ เสี้ยวสะท้อนที่ขอบไกลกับขอบใกล้ (~34 tris)"""
+    q = p.rng
+    n = 12
+    k = [1.0 + 0.10 * math.sin(2 * math.pi * i / n * 2 + q.uniform(0, 6)) + q.uniform(-0.05, 0.05) for i in range(n)]
+    P = lambda i, s, dy=0.0: (r * s * k[i % n] * math.cos(2 * math.pi * i / n), r * sq * s * k[i % n] * math.sin(2 * math.pi * i / n) + dy)          # noqa: E731
     with floor(p, z, x, y, rz):
-        fill(p, [(a * 1.13 - 0.02, b * 1.18 + 0.02) for a, b in o], COND, 0.80)
-        fill(p, o, GGD, [c * (0.030 + 0.075 * max(0, b / (r * sq))) for a, b in o], -0.003)
-        for dx, dy, L, w, k in ((-0.10, 0.30, 0.46, 0.050, 0.34), (0.22, -0.10, 0.30, 0.030, 0.22), (0.45, 0.58, 0.20, 0.028, 0.5)):
-            fill(p, [((dx - L) * r, dy * r * sq), (dx * r, (dy - w * 1.4) * r * sq), ((dx + L) * r, (dy + 0.04) * r * sq), (dx * r, (dy + w * 1.4) * r * sq)], GGD, k * c, -0.006)
+        fill(p, [P(i, 1.13, -0.012) for i in range(n)], COND, 0.72)
+        fill(p, [P(i, 1.0) for i in range(n)], GW, [c * (0.030 + 0.030 * max(0.0, math.sin(2 * math.pi * i / n))) for i in range(n)], -0.003)
+        for i0, i1, w, cc in ((1, 5, 0.18, 0.19), (8, 10, 0.12, 0.10)):
+            m = i1 - i0
+            for j in range(m):
+                w0, w1 = w * math.sin(math.pi * j / m), w * math.sin(math.pi * (j + 1) / m)
+                o = [P(i0 + j, 0.93), P(i0 + j + 1, 0.93), P(i0 + j + 1, 0.93 - w1), P(i0 + j, 0.93 - w0)]
+                o = [o[t] for t in range(4) if not (t == 3 and j == 0) and not (t == 2 and j == m - 1)]
+                fill(p, o, GW, cc * c, -0.006)
 
 
 def weeds(p, pts, w=0.07, z=0.003):
@@ -82,7 +89,7 @@ def floor_a():
     weeds(p, ((-1.2, 0.36, -8), (-0.45, 0.62, 50), (0.4, -0.62, 0), (0.4, 1.7, 88)))
     with floor(p, 0.003):
         crack(p, [(1.97, -0.62), (1.62, -0.98), (1.5, -1.4), (1.18, -1.62)], 0.035, GAP, 0)
-        fill(p, [(-1.66, -1.3), (-1.42, -1.38), (-1.36, -1.2), (-1.6, -1.12)], AWC, 0.55)
+        fill(p, [(-1.66, -1.3), (-1.42, -1.38), (-1.36, -1.2), (-1.6, -1.12)], AWC, 0.36)
     return p
 
 
@@ -97,7 +104,7 @@ def floor_b():
     p.poly([(x, y, -0.02) for x, y in ((-0.88, -1.98), (1.98, -1.98), (1.98, 0.80), (0.62, 0.98), (0.3, 0.48), (-0.88, 0.48))], COND, 0.62)
     miss = {(0, 4), (1, 4), (2, 4), (5, 0), (4, 2), (5, 3), (3, 3), (0, 2), (4, 4)}
     with floor(p):
-        tiles(p, -0.87, -1.98, 6, 5, 0.476, 0.028, lambda i, k: TILER if (i + k) % 2 else TILE, y=0.0, miss=miss, c=(0.52, 0.66))
+        tiles(p, -0.87, -1.98, 6, 5, 0.476, 0.028, lambda i, k: TILER if (i + k) % 2 else TILE, y=0.0, miss=miss, c=(0.44, 0.56))
         with p.at(1.24, 0, 1.44, ry=0):                                          # ตะแกรง
             p.rect(-0.54, 0.54, -0.30, 0.30, RUST, -0.003, 0.72)
             p.rect(-0.47, 0.47, -0.23, 0.23, GAP, -0.006, 0.8)
@@ -143,7 +150,7 @@ FADE = [(0, 1.0), (2.4, 1.0), (3.4, 0.62), (4.6, 0.30), (6.0, 0.10), (7.2, 0.028
 
 def ribs(p, low=ALG):
     """ซี่คอนกรีตครึ่งซีกที่ขอบซ้ายขวา ต่อกับผนังข้าง ๆ กลายเป็นซี่อุโมงค์เต็มซี่ และซ่อนรอยต่อ"""
-    Z = [(0.30, RY, 0), (TIDE, RY, 0), (3.3, RY, 0), (4.7, RY, 0), (H, -0.33, -0.29)]
+    Z = [(0.30, RY, 0.05), (TIDE, RY, 0.05), (3.3, RY, 0.05), (5.4, -0.27, 0.0), (H, -0.33, -0.25)]        # โคนซี่ฝังหลังผิวผนัง 5 ซม. ไม่เห็นรอยแตก
     for sg in (-1, 1):
         with p.at(mx=sg < 0):
             for (z0, y0, b0), (z1, y1, b1), sl in zip(Z, Z[1:], (low, CON, COND, COND)):
@@ -195,11 +202,9 @@ def wire(p, bulbs=(), dead=(), sag=0.16, n=6):
             p.glow(x, y - 0.12, z - 0.18, L_BULB, 2.3, 1.15)
 
 
-def halo(p, x, z, r, y=-0.004, slot=GOD, c=(0.085, 0.19), ph=0.2, sq=1.0):
-    """วงแสงไฟบนผนังแบบตัดชั้น (สีเรืองแสงหรี่ จึงอุ่นได้แม้แสงหลักเป็นสีเขียว)"""
-    rr = p.rng
-    for k, (q, cc) in enumerate(((1.0, c[0]), (0.52, c[1]))):
-        fill(p, [(x + r * q * rr.uniform(0.9, 1.08) * math.cos(a), z + r * q * sq * rr.uniform(0.9, 1.08) * math.sin(a)) for a in np.linspace(ph, ph + 2 * math.pi, 10 if k == 0 else 8)[:-1]], slot, cc, y - 0.004 * k)
+def halo(p, x, z, r, **k):
+    """วงแสงหลอดส้มบนผนัง"""
+    light_disc(p, x, z, r, GOD, **k)
 
 
 @piece
@@ -211,7 +216,7 @@ def wall_a():
     ribs(p)
     p.rect(-BX, BX, 0.38, TIDE, ALG, c=0.45)
     p.poly([(-BX, 0, TIDE), (BX, 0, TIDE), (BX, 0, 3.28), (-BX, 0, 3.28)], CON)
-    halo(p, 0.62, 2.72, 0.62)
+    halo(p, 0.62, 2.70, 0.74)
     miss = {(0, 5), (1, 5), (2, 5), (1, 4), (3, 5), (2, 4), (6, 5), (7, 5), (6, 0), (3, 1), (4, 0), (7, 2), (2, 3)}
     tiles(p, -1.58, 0.44, 10, 6, 0.316, 0.022, lambda i, k: ALG if k < 2 or (k == 2 and i in (0, 1, 4, 5, 8)) else (TILEW if (i * 7 + k * 5) % 11 in (0, 4) else TILE), miss=miss, c=(0.78, 1.0))
     crack(p, [(-1.18, 3.28), (-1.02, 2.95), (-0.74, 2.74), (-0.78, 2.42), (-0.52, 2.2), (-0.56, 1.98)], 0.055, GAP)
@@ -597,8 +602,8 @@ def prop_d():
 
 @piece
 def prop_e():
-    """กองของคลุมผ้าใบน้ำเงิน มัดเชือก กระสอบข้าง ๆ (ทุบแตก)"""
-    p = Piece("prop_e", box=[0.95, 0.60], breakable=True, **PROP)
+    """กองของคลุมผ้าใบน้ำเงิน มัดเชือก กระสอบข้าง ๆ"""
+    p = Piece("prop_e", box=[0.95, 0.60], **PROP)
     r = p.rng
     nx, ny = 6, 4
     X, Y = np.linspace(-0.95, 0.80, nx + 1), np.linspace(-0.58, 0.55, ny + 1)
@@ -763,7 +768,7 @@ HANG = dict(budget=250, amb=(0.52, 0.52, 0.56), aod=0.6, aok=0.8, ground=None, f
 @piece
 def hang_a():
     """วงล้อเก่าแขวนหลอดเปลือยเป็นช่อ"""
-    p = Piece("hang_a", light={"color": "#ff7d33", "z": -3.7, "range": 9}, **HANG)
+    p = Piece("hang_a", light={"color": "#ff7d33", "z": -3.7, "range": 9}, h=4.5, **HANG)
     p.tube([(0, 0, 0), (0.02, 0, -1.70)], 0.022, RUB, 3)
     with p.at(0, 0, -2.45, rx=7, ry=-5):
         R = circle(0, 0, 0.62, 9)
@@ -782,7 +787,7 @@ def hang_a():
 @piece
 def hang_b():
     """ร่มตลาดก้านหักแขวนเอียง โหลแก้วเรืองเขียวแทนโคม"""
-    p = Piece("hang_b", light={"color": "#9dff8a", "z": -3.85, "range": 8}, **HANG)
+    p = Piece("hang_b", light={"color": "#9dff8a", "z": -3.85, "range": 8}, h=4.4, **HANG)
     for x, y in ((0.5, 0.1), (-0.4, -0.2)):
         p.tube([(x, y, 0), (x * 0.1, 0, -2.30)], 0.016, RUB, 3)
     with p.at(0, 0, -2.92, rx=8, ry=-11):
@@ -815,7 +820,7 @@ def aribs(p, sides=(-1, 1)):
         with p.at(mx=sg < 0):
             for (z0, z1), sl in zip(((0.5, ATIDE), (ATIDE, TR0), (TR0, TR1), (TR1, AH)), (ALG, CON, COND, COND)):
                 p.poly([(ARX, ARY, z0), (AX, ARY, z0), (AX, ARY, z1), (ARX, ARY, z1)], sl)
-                p.poly([(ABX, 0, z0), (ARX, ARY, z0), (ARX, ARY, z1), (ABX, 0, z1)], sl, 0.92)
+                p.poly([(ABX, 0.05, z0), (ARX, ARY, z0), (ARX, ARY, z1), (ABX, 0.05, z1)], sl, 0.92)
             p.poly([(ABX, TRD, TR0), (ABX, 0, TR0), (ABX, 0, TR1), (ABX, TRD, TR1)], COND, 0.8)
 
 
@@ -839,7 +844,7 @@ def plain_abay(p, cx):
         p.hpipe([-AX, AX], APY, APZ, APR, PIPE, 6)
 
 
-AWALL = dict(budget=700, amb=(0.50, 0.50, 0.54), aod=1.1, aok=0.9, fade=AFADE, lock=(AX, plain_abay))
+AWALL = dict(budget=700, amb=(0.62, 0.62, 0.66), aod=1.1, aok=0.9, fade=AFADE, lock=(AX, plain_abay))
 
 
 def awire(p, on, x0=-AX, x1=AX, sag=0.34, n=6):
@@ -864,7 +869,7 @@ def awall_a():
     p.profile(ACURB, curbX, [COND, CONL, CON], c=0.95)
     aribs(p)
     awall_base(p)
-    halo(p, 0.55, 4.14, 0.95)
+    halo(p, 0.55, 4.14, 1.10)
     # แผ่นปูนหล่อ
     for i, (a, b) in enumerate(((-0.62, 0.68), (0.72, 2.0))):
         panel(p, a, b, 2.32, 3.36, 0.055, 0.05, CON, c=(0.86, 1.0)[i])
@@ -964,7 +969,7 @@ def awall_b():
 @piece
 def arch():
     """ประตูน้ำยักษ์ยกค้างครึ่งบาน ป้ายไฟตลาดห้อยหน้าซุ้ม ปีกโค้งต่อเข้ากำแพงลาน (มองได้สองด้าน)"""
-    p = Piece("arch", budget=1000, amb=(0.50, 0.50, 0.54), aod=1.1, aok=0.9, fade=[(0, 1.0), (4.0, 1.0), (6.5, 0.62), (8.0, 0.34), (10.0, 0.12), (12.3, 0.03)], box=[5.6, 0.9])
+    p = Piece("arch", budget=1000, amb=(0.58, 0.58, 0.62), aod=1.1, aok=0.9, fade=[(0, 1.0), (4.0, 1.0), (6.5, 0.62), (8.0, 0.34), (10.0, 0.12), (12.3, 0.03)], piers=[[-4.65, 0.2, 1.05, 0.95], [4.65, 0.2, 1.05, 0.95]])
     # เสาซุ้ม: ผังลบมุม ทวนเข็ม เห็นเฉพาะด้านในกับด้านลาน
     def plan(o, z):
         q = [(5.65, 0.30), (5.65, 0.92), (5.42, 1.15), (3.86, 1.15), (3.62, 0.91), (3.62, -0.48), (3.86, -0.72), (4.4, -0.72)]
@@ -988,7 +993,7 @@ def arch():
                 p.lathe([(0.10, 0.0), (0.075, 0.10)], IRON, 5, (3.47, y, 2.93), caps=(False, False), c=1.3)
                 p.glow(3.2, y - 0.1, 2.8, L_BULB, 2.6, 0.9)
                 with p.at(3.612, y, 2.86, rz=-90):
-                    halo(p, 0, 0, 0.62, y=-0.004)
+                    halo(p, 0, 0, 0.62, c=(0.06, 0.15))
             # ปีกต่อเข้ากำแพงลาน (พิกัดเดียวกับ awall ช่วงถัดไป)
             with p.at(5.437, 0.315, 0, rz=191.25):
                 X = (-AX, -0.10)
@@ -998,7 +1003,6 @@ def arch():
                 p.hpipe([-AX, -1.2, -0.10], APY, APZ, APR, PIPE, 6)
                 p.lathe([(APR + 0.12, 0), (APR + 0.12, 0.16)], RUST, 7, (-0.42, APY, APZ), axis=(1, 0, 0), caps=(False, False), angle=25)
                 panel(p, -1.98, -1.02, 2.32, 3.6, 0.055, 0.05, CON, c=0.9)
-                panel(p, -2.0, -0.9, 0.72, 1.42, 0.045, 0.045, ALG, c=1.0)
                 drip(p, -1.55, 5.68, 0.40, 1.5, COND, -0.006, 0.9, 0.8)
                 cable(p, (-AX, -0.355, AWZ), (-0.12, -0.85, 5.2), 0.28, 3, 0.022, RUB)
     # คานบน
@@ -1048,7 +1052,8 @@ def arena_floor():
     D = lambda q, a: (q * math.cos(math.radians(a)), q * math.sin(math.radians(a)))          # noqa: E731
     HW = 0.98                                                                     # ครึ่งกว้างของซี่ราง
     off = lambda q: math.degrees(math.asin(HW / q))          # noqa: E731
-    p.poly([(*D(28.0, 7.5 * k), -0.06) for k in range(48)], GAP, 0.8)
+    with floor(p, -0.06):
+        ring(p, 4.70, 28.0, 24, GAP, 0.0, 0.8)
 
     # ---- แผ่นปูนวงใน (ระหว่างซี่ราง)
     K = dict(gap=0.07, bev=0.05, depth=0.03, edge=CONL, cb=0.6)
@@ -1057,16 +1062,14 @@ def arena_floor():
             a = 30 + 60 * s_
             e = [(a + off(r0), a + off(r1))] + [(a + 60 * (c + r.uniform(-0.045, 0.045)),) * 2 for c in cuts] + [(a + 60 - off(r0), a + 60 - off(r1))]
             for u, v in zip(e, e[1:]):
-                n = 2 if r1 * math.radians(v[1] - u[1]) > 4.2 else 1
-                o = sector(r0, r1, u, v, n, 1)
-                k = r.choice((0.72, 0.84, 0.94, 1.0)) * (0.92 if r0 < 6 else 1)
-                slab(p, o, CON, 0.0, c=k, only=(n, 0) if r.random() < 0.5 else (n,), **K)
+                o, n = sector(r0, r1, u, v)
+                slab(p, o, CON, 0.0, c=r.choice((0.72, 0.84, 0.94, 1.0)), only=(n,), **K)
     # ---- แผ่นปูนวงนอก
     for r0, r1, m, ph in ((18.95, 22.5, 26, 3), (22.5, 26.0, 30, 9)):
         cut = [ph + 360 * (k + r.uniform(-0.22, 0.22)) / m for k in range(m)]
         for u, v in zip(cut, cut[1:] + [cut[0] + 360]):
-            o = sector(r0, r1, u, v, 1)
-            slab(p, o, CON if r0 < 20 else (CON if r.random() < 0.6 else COND), 0.0, c=r.uniform(0.74, 1.0), only=(1,) if r.random() < 0.6 else (), **K)
+            o, _ = sector(r0, r1, u, v)
+            slab(p, o, CON if r0 < 20 else (CON if r.random() < 0.6 else COND), 0.0, c=r.uniform(0.74, 1.0), **{**K, "bev": 0})
     with floor(p):
         ring(p, 26.03, 28.0, 48, ALG, 0.0, 0.95, c1=0.40)
     # ---- วงแหวนเหล็กที่วาล์วตั้งอยู่
@@ -1074,7 +1077,7 @@ def arena_floor():
         ring(p, 18.50, 18.90, 48, RUST, -0.002, 0.72)
         for k in range(72):
             a = 5 * k
-            fill(p, sector(16.58, 18.47, a + 0.55, a + 4.45, 1), IRON, 1.35 if k % 6 else 1.0, 0.004 if k % 2 else 0.0)
+            fill(p, [D(18.47, a + 0.55), D(18.47, a + 4.45), D(16.58, a + 4.45), D(16.58, a + 0.55)], IRON, 1.35 if k % 6 else 1.0, 0.004 if k % 2 else 0.0)
     # ---- ซี่ราง 6 เส้น: ร่องน้ำเรืองใต้ตะแกรง
     for s_ in range(6):
         with p.at(rz=30 + 60 * s_):
@@ -1126,33 +1129,34 @@ def arena_floor():
             a = 60 * k + 30
             stroke(p, [D(0.12, a), D(0.80, a)], 0.17, RUSTL, -0.012, c=0.75)
         fill(p, circle(0, 0, 0.30, 6), RUSTL, 1.0, -0.018)
-        for k in range(2):                                                        # ลูกศรทิศหมุนวาล์ว สีลอก
-            a = 100 + 180 * k
-            for i in range(5):
-                fill(p, sector(6.75, 7.35, a + i * 9.4, a + i * 9.4 + (8.2 if i != 2 else 5.4), 1), AWC, 0.42 if i % 2 else 0.52, -0.004)
-            fill(p, [D(6.2, a + 47), D(7.9, a + 47), D(7.05, a + 61)], AWC, 0.52, -0.004)
+        for k in range(3):                                                        # ลูกศรทิศหมุนวาล์ว สีลอก
+            a = 100 + 120 * k
+            for i in range(4):
+                b, e = a + i * 7.5, a + i * 7.5 + (6.4 if i != 1 else 4.0)
+                fill(p, [D(7.45, b), D(7.45, e), D(6.75, e), D(6.75, b)], AWC, 0.40 if i % 2 else 0.50, -0.004)
+            fill(p, [D(6.2, a + 30), D(8.0, a + 30), D(7.1, a + 41)], AWC, 0.50, -0.004)
         # ---- เส้นคราบน้ำท่วม
-        for R, w, amp, cc in ((10.6, 0.16, 0.35, 0.55), (14.3, 0.22, 0.45, 0.50), (20.4, 0.24, 0.50, 0.55), (24.3, 0.34, 0.45, 0.62)):
+        for R, w, amp, cc in ((14.2, 0.24, 0.45, 0.50), (20.5, 0.24, 0.50, 0.55), (24.3, 0.36, 0.45, 0.62)):
             f1, f2 = r.uniform(0, 6), r.uniform(0, 6)
-            m = 44
+            m = 40
             pts = [(q, 360 * k / m) for k, q in enumerate(R + amp * (0.6 * math.sin(3 * t + f1) + 0.4 * math.sin(7 * t + f2)) for t in np.linspace(0, 2 * math.pi, m + 1)[:-1])]
             for k in range(m):
                 (q0, a0), (q1, a1) = pts[k], pts[(k + 1) % m]
                 a1 = a1 if a1 > a0 else a1 + 360
-                if R < 16 and any(abs((t - 30 + 180) % 60 - 180 % 60) < 8.0 or abs((t - 30) % 60) < 8.0 or abs((t - 30) % 60 - 60) < 8.0 for t in (a0, a1)):
+                if R < 16 and any(min((t - 30) % 60, (30 - t) % 60) < 5.0 for t in (a0, a1)):
                     continue
                 if (k * 7 + int(R)) % 13 == 0:
                     continue
                 w0, w1 = w * (0.7 + 0.6 * ((k * 5) % 7) / 7), w * (0.7 + 0.6 * (((k + 1) * 5) % 7) / 7)
-                fill(p, [D(q0, a0), D(q0 + w0, a0), D(q1 + w1, a1), D(q1, a1)], ALG if R > 12 else CONL, cc, -0.005)
+                fill(p, [D(q0, a0), D(q0 + w0, a0), D(q1 + w1, a1), D(q1, a1)], ALG, cc, -0.005)
     # ---- แอ่งน้ำ ตะไคร่ รอยแตก
-    for a, q, z_ in ((57, 11.2, 1.25), (118, 14.4, 0.9), (184, 7.6, 0.8), (236, 13.2, 1.3), (300, 10.4, 1.0), (355, 14.6, 0.85), (20, 21.4, 1.3), (152, 23.6, 1.1), (262, 20.8, 1.2)):
+    for a, q, z_ in ((60, 11.6, 1.8), (122, 13.8, 1.3), (178, 8.0, 1.1), (238, 13.0, 1.9), (300, 10.8, 1.5), (0, 13.6, 1.4), (24, 21.4, 1.7), (152, 23.2, 1.5), (268, 21.0, 1.7)):
         x, y = D(q, a)
-        puddle(p, x, y, z_, rz=a + 90 + r.uniform(-25, 25), c=1.0)
+        puddle(p, x, y, z_, rz=a + 90 + r.uniform(-25, 25))
     for a, q0, q1 in ((44, 9.0, 12.4), (82, 13.0, 15.9), (131, 9.2, 12.2), (203, 12.7, 15.8), (247, 6.1, 8.7), (318, 12.6, 15.6), (8, 19.2, 22.3), (74, 22.7, 25.6), (166, 19.1, 22.2), (222, 22.6, 25.7), (287, 22.7, 25.7), (338, 19.2, 22.2)):
         with floor(p):
             crack(p, [D(q0 + (q1 - q0) * t, a + r.uniform(-4, 4) * (1 if 0 < t < 1 else 0.2)) for t in (0, 0.3, 0.62, 1)], 0.085, GAP, -0.004)
-    for k in range(30):
+    for k in range(20):
         a = r.uniform(0, 360)
         x, y = D(26.0 + r.uniform(-0.12, 0.25), a)
         weeds(p, ((x, y, a + 90),), r.uniform(0.18, 0.34), 0.004)
@@ -1178,10 +1182,232 @@ def arena_floor():
                         for g, u in ((i, -0.52), (i + 3, 0.10), (i + 5, 0.62)):
                             glyph(p, g, u, 0, 0.44, TILER, -0.004, 0.14, 0.85)
                 else:                                                             # หลอดยังติด
-                    halo(p, 0.4, 1.5, 1.15, y=-0.010, c=(0.07, 0.17))
+                    halo(p, 0.4, 1.5, 1.25, y=-0.010, c=(0.06, 0.15))
                     fill(p, circle(0.4, 1.5, 0.13, 6), GB, 1.0, -0.03)
                     stroke(p, [(0.4, 1.5), (0.9, 1.0), (0.5, 0.5)], 0.04, RUB, -0.026)
     p.glow(0, 0, 1.6, L_SICK, 9.5, 0.55)
+    return p
+
+
+# ================================================================ ฉากยักษ์นอกกำแพง
+BIG = dict(budget=1800, amb=(0.50, 0.50, 0.55), aod=3.0, aok=0.85, ground=None, fade=[(0, 0.35), (6, 0.80), (15, 0.80), (23, 0.50), (32, 0.28)])
+
+
+@piece
+def big_a():
+    """หลังคาตลาดหลังมหึมาจมเอียงครึ่งหลัง สังกะสีลาย จั่วโครงเหล็ก ป้ายไฟบนสันหลังคา น้ำไหลจากชาย"""
+    p = Piece("big_a", **BIG)
+    r = p.rng
+    E, RD, W, L = 3.6, 10.2, 8.6, 13.0                                            # ชายคา สัน ครึ่งกว้าง ครึ่งยาว
+    with p.at(0, 0, 4.0, rx=7, ry=-13):
+        zy = lambda y: RD - (RD - E) * abs(y) / W          # noqa: E731
+        nx, rows = 20, [W, 6.1, 3.2, 0.25]
+        for sg in (-1, 1):
+            for i in range(nx):
+                a, b = -L + 2 * L * i / nx, -L + 2 * L * (i + 1) / nx
+                m = (a + b) / 2
+                for k in range(3):
+                    hole = (i * 7 + k * 5 + (sg > 0) * 4) % 17 == 0 or (i, k, sg) in ((9, 1, -1), (10, 1, -1), (14, 0, 1), (15, 0, 1))
+                    y0, y1 = sg * rows[k], sg * rows[k + 1]
+                    if hole:
+                        q = [(a, y0, zy(y0) - 0.5), (b, y0, zy(y0) - 0.5), (b, y1, zy(y1) - 0.5), (a, y1, zy(y1) - 0.5)]
+                        p.poly(q if sg < 0 else q[::-1], GOD, [0.34, 0.20, 0.42, 0.55])
+                        continue
+                    sl = (AWR, AWC)[i % 2] if (i + k * 2) % 7 else RUST
+                    c = r.uniform(0.55, 0.78)
+                    up = r.uniform(0.1, 0.5) if r.random() < 0.12 else 0.0
+                    for u, v, h0, h1 in ((a, m, 0.0, 0.16), (m, b, 0.16, 0.0)):
+                        q = [(u, y0, zy(y0) + h0 + up), (v, y0, zy(y0) + h1 + up), (v, y1, zy(y1) + h1), (u, y1, zy(y1) + h0)]
+                        p.poly(q if sg < 0 else q[::-1], sl, c)
+            q = [(-L, sg * W, E - 0.3), (L, sg * W, E - 0.3), (L, 0, RD - 0.6), (-L, 0, RD - 0.6)]        # ใต้หลังคา
+            p.poly(q[::-1] if sg < 0 else q, COND, [0.6, 0.6, 0.35, 0.35])
+            p.box(-L, L, sg * W - 0.15, sg * W + 0.15, E - 0.45, E + 0.05, IRON, skip="lr", c=1.2)
+        p.box(-L - 0.3, L + 0.3, -0.45, 0.45, RD - 0.10, RD + 0.35, RUST, c=0.9, cb=0.6)
+        for x, sg in ((-L, -1), (L, 1)):                                          # จั่วโครงเหล็ก กระจกบางช่องยังมีไฟ
+            for q in (((-W, E), (0, RD)), ((0, RD), (W, E)), ((-W, E), (W, E)), ((-W * 0.5, E), (-W * 0.5, zy(W * 0.5))), ((0, E), (0, RD)), ((W * 0.5, E), (W * 0.5, zy(W * 0.5))), ((-W * 0.5, E), (0, RD)), ((W * 0.5, E), (0, RD))):
+                (ya, za), (yb, zb) = q
+                p.tube([(x + sg * 0.25, ya, za), (x + sg * 0.25, yb, zb)], 0.20, IRON, 4, c=1.3)
+            for i, (tri, k) in enumerate((([(-W, E), (-W * 0.5, E), (-W * 0.5, zy(W * 0.5))], 0.05), ([(-W * 0.5, E), (0, RD), (-W * 0.5, zy(W * 0.5))], 0.50), ([(-W * 0.5, E), (0, E), (0, RD)], 0.75), ([(0, E), (W * 0.5, E), (0, RD)], 0.40), ([(W * 0.5, E), (W * 0.5, zy(W * 0.5)), (0, RD)], 0.10), ([(W * 0.5, E), (W, E), (W * 0.5, zy(W * 0.5))], 0.32))):
+                q = [(x, y, z) for y, z in tri]
+                p.poly(q if sg > 0 else q[::-1], GOD, [k * 1.2, k * 1.2, k * 0.5])
+        for i in range(5):                                                        # เสา
+            for y in (-W + 0.8, W - 0.8):
+                x = -L + 1 + i * 6
+                p.tube([(x, y, E), (x + r.uniform(-0.3, 0.3), y, -9)], 0.32, IRON, 4, c=1.2)
+        for sg in (-1, 1):                                                        # หลอดไฟยักษ์ใต้ชายคา
+            for i in range(13):
+                x = -L + 1.0 + i * 2.0
+                if (i + sg) % 5 == 0:
+                    continue
+                octa(p, x, sg * (W + 0.1), E - 0.85 - 0.3 * (i % 3), 0.20, GB, 0.95, 1.3)
+                p.rect(x - 0.03, x + 0.03, E - 0.7 - 0.3 * (i % 3), E - 0.4, RUB, sg * (W + 0.1), two=True)
+        for x, y, k in ((-6.4, 4.6, 0), (3.4, 3.4, 1), (8.8, 5.4, 0)):                # แผงลอยปีนขึ้นมาตั้งบนหลังคา
+            with p.at(x, -y, zy(y) + 0.5, ry=13, rx=-7):
+                ministall(p, 2.4, 2.1, 1.3, k)
+        for x in (-8.5, 1.0, 9.2):                                                # ลูกหมุนระบายอากาศ
+            p.lathe([(0.7, 0), (1.05, 0.5), (0.95, 1.05), (0.3, 1.4)], STEEL, 8, (x, 0, RD + 0.3), caps=(False, True), angle=35, c=[0.5, 0.8, 0.9, 0.7])
+        with p.at(-3.6, 0, RD + 2.4, ry=4):                                       # ป้ายบนสัน
+            for y0, rz in ((-0.3, 0), (0.3, 180)):
+                with p.at(rz=rz):
+                    p.prism([(-4.0, -1.5), (3.4, -1.5), (4.0, -0.9), (4.0, 1.5), (-3.3, 1.5), (-4.0, 1.0)], -0.30, 0.0, IRON, c=1.1)
+                    stroke(p, chamfer(-3.7, 3.7, -1.25, 1.25, 0.5), 0.16, GO, -0.34, closed=True, c=0.55)
+                    for i, (g, k) in enumerate(((3, 0.8), (1, 0.18), (6, 0.8))):
+                        glyph(p, g, -2.3 + i * 2.3, 0, 1.75, GO if k > 0.5 else GOD, -0.36, 0.13, k)
+            for x in (-3, 3):
+                p.tube([(x, 0, -1.4), (x, 0, -2.6)], 0.16, IRON, 4, c=1.2)
+        for x, w in ((-10.5, 1.0), (4.6, 1.5), (8.4, 0.8)):                         # น้ำไหลจากชายคา
+            for k in range(3):
+                z0, z1 = E - 0.2 - k * 4.0, E - 4.2 - k * 4.0
+                p.poly([(x - w / 2 * (1 + 0.1 * k), -W - 0.35, z1), (x + w / 2 * (1 + 0.1 * k), -W - 0.35, z1), (x + w / 2, -W - 0.35, z0), (x - w / 2, -W - 0.35, z0)], GW, [0.20, 0.30, 0.30, 0.20], two=True)
+    return p
+
+
+def ministall(p, w=2.6, h=2.4, d=1.6, k=0, c=1.0):
+    """แผงลอยเล็กเกาะผนังยักษ์ บอกขนาด (หันหน้า −Y พื้นที่ z=0) ~40 tris"""
+    p.box(-w / 2 - 0.2, w / 2 + 0.2, -d - 0.4, 0, -0.18, 0, WOODD, c=1.2 * c)
+    p.rect(-w / 2, w / 2, 0, h, GOD, -0.06, [0.50 * c, 0.32 * c, 0.75 * c, 0.95 * c])
+    p.box(-w / 2, w / 2, -d * 0.75, -d * 0.55, 0, 0.9, WOOD, skip="db", c=0.8 * c)
+    for i in range(3):
+        x = -w / 2 + w * (i + 0.5) / 3
+        fill(p, [(x - 0.22, 1.0), (x + 0.22, 1.0), (x + 0.16, 1.6), (x - 0.16, 1.6)], RUB, 1.0, -0.10)
+    n = 5
+    for i in range(n):
+        a, b = -w / 2 - 0.25 + (w + 0.5) * i / n, -w / 2 - 0.25 + (w + 0.5) * (i + 1) / n
+        p.poly([(a, -d - 0.3, h * 0.80), (b, -d - 0.3, h * 0.80), (b, 0, h + 0.35), (a, 0, h + 0.35)], (AWR, AWC)[(i + k) % 2], 0.85 * c, two=True)
+        p.poly([(a, -d - 0.3, h * 0.80), ((a + b) / 2, -d - 0.32, h * 0.80 - 0.4), (b, -d - 0.3, h * 0.80)], (AWR, AWC)[(i + k) % 2], 0.6 * c, two=True)
+    p.glow(0, -d * 0.6, h * 0.6, L_BULB, 3.5, 0.8)
+
+
+@piece
+def big_b():
+    """ข้อศอกท่อยักษ์สูง 22 ม. ปากท่อเรืองเขียว น้ำตกยาวถึงพื้น แผงลอยเกาะข้างท่อ"""
+    p = Piece("big_b", **BIG)
+    n, R = 16, 4.3
+    th = [2 * math.pi * k / n for k in range(n)]
+    path = [((0, 0, -1), (0, 0, 1)), ((0, 0, 4), (0, 0, 1)), ((0, 0, 8.6), (0, 0, 1)), ((0, 0, 12), (0, 0, 1))]
+    for i in range(1, 6):
+        t = math.pi / 2 * i / 5
+        path.append(((6 - 6 * math.cos(t), 0, 12 + 6 * math.sin(t)), (math.sin(t), 0, math.cos(t))))
+    path += [((9.5, 0, 18), (1, 0, 0)), ((13.5, 0, 17.8), (1, 0, -0.05))]
+
+    def sec(q, d, rr):
+        d = unit(d)
+        u = np.array([0, 1.0, 0])
+        v = np.cross(d, u)
+        return [tuple(np.asarray(q, float) + (v * math.cos(t) + u * math.sin(t)) * rr) for t in th]
+    S_ = [sec(q, d, R) for q, d in path]
+    for i in range(len(S_) - 1):
+        for k in range(n):
+            j = (k + 1) % n
+            sl = RUST if (i * 7 + k * 3) % 17 < 2 else COND if (i * 5 + k * 11) % 13 == 0 else PIPE
+            p.poly([S_[i][j], S_[i][k], S_[i + 1][k], S_[i + 1][j]], sl, 0.95 if (i + k) % 3 else 0.78)
+    for i, wd in ((1, 0.55), (3, 0.55), (9, 0.6), (10, 0.5)):                      # หน้าแปลน
+        q, d = np.asarray(path[i][0], float), unit(path[i][1])
+        A, B, C_, D_ = (sec(q + d * a, d, rr) for a, rr in ((-wd, R), (-wd, R + 0.62), (wd, R + 0.62), (wd, R)))
+        for U, V, c in ((A, B, 0.7), (B, C_, 1.0), (C_, D_, 0.9)):
+            for k in range(n):
+                j = (k + 1) % n
+                p.poly([U[j], U[k], V[k], V[j]], RUST if k % 5 else RUSTL, c)
+    # ปากท่อ
+    q, d = np.asarray(path[-1][0], float), unit(path[-1][1])
+    A, B, C_ = sec(q + d * 0.5, d, R), sec(q + d * 0.5, d, R - 0.55), sec(q - d * 3.0, d, R - 0.55)
+    for k in range(n):
+        j = (k + 1) % n
+        p.poly([A[j], A[k], B[k], B[j]], RUSTL, 1.0)
+        p.poly([B[j], B[k], C_[k], C_[j]], GGD, [0.12, 0.12, 0.40, 0.40])
+    p.poly(C_[::-1], GGD, 0.55)
+    p.poly([tuple(np.asarray(z) + d * 0.1) for z in sec(q - d * 3.0, d, 2.1)][::-1], GG, 0.55)
+    for k in (-2.4, -0.8, 0.8, 2.4):                                              # ลูกกรงปาก
+        e = math.sqrt((R - 0.5) ** 2 - k * k)
+        x = q[0] + 0.2
+        p.tube([(x, k, q[2] - e), (x, k, q[2] + e * (0.2 if k == 0.8 else 1))], 0.17, RUST, 4)
+    # น้ำตกจากปากท่อ
+    top = q[2] - R + 0.75
+    P = [(q[0] - 1.5, top + 0.2, 1.9), (q[0] + 0.8, top, 1.9), (q[0] + 1.7, top - 1.8, 1.7), (q[0] + 2.0, 6.0, 1.9), (q[0] + 2.1, -1.0, 2.4)]
+    for (xa, za, wa), (xb, zb, wb) in zip(P, P[1:]):
+        for k in range(5):
+            u, v, c = -1 + 0.4 * k, -0.6 + 0.4 * k, (0.34, 0.20, 0.30, 0.17, 0.32)[k]
+            p.poly([(xb, u * wb, zb), (xb, v * wb, zb), (xa, v * wa, za), (xa, u * wa, za)], GW, [c * 0.7, c * 0.7, c, c], two=True)
+    # ขาคอนกรีตรับท่อนอน
+    for y in (-2.6, 2.6):
+        p.loft([[(x + a, y * k + b, z) for a, b in ((-0.7, -0.6), (0.7, -0.6), (0.7, 0.6), (-0.7, 0.6))] for x, k, z in ((9.6, 1.5, -1), (9.4, 1.0, 14.4))], CON, angle=20)
+    p.box(8.6, 10.2, -3.9, 3.9, 9.0, 10.0, COND, c=0.9)
+    # แผงลอยเกาะท่อ + บันได
+    for z, a, k in ((8.0, 200, 0), (11.6, 262, 1), (9.6, 318, 0), (13.4, 185, 1)):
+        with p.at(rz=a - 270):
+            with p.at(0, -R - 0.05, z):
+                ministall(p, 2.8, 2.3, 1.5, k)
+    for a, z0, z1 in ((228, 0, 11.0), (292, 6, 14.0)):
+        with p.at(rz=a - 270):
+            for x in (-0.35, 0.35):
+                p.tube([(x, -R - 0.25, z0), (x, -R - 0.25, z1)], 0.06, IRON, 3, c=1.4)
+            for i in range(int((z1 - z0) / 0.9)):
+                p.rect(-0.35, 0.35, z0 + 0.4 + i * 0.9, z0 + 0.52 + i * 0.9, IRON, -R - 0.27, 1.4)
+    with p.at(rz=-55):                                                            # รอยรั่วใหญ่
+        drip(p, 0, 11.4, 1.6, 6.5, GGD, -R - 0.06, 0.40, 0.14)
+        drip(p, 0.1, 11.2, 0.7, 4.0, GG, -R - 0.12, 0.55, 0.30)
+    p.glow(q[0] + 2.0, 0, q[2], L_SICK, 9, 0.8)
+    return p
+
+
+@piece
+def big_c():
+    """หอศูนย์อาหารเอียง 6 ชั้น ผ้าใบทุกชั้น หน้าต่างอุ่น ป้ายตั้งเรืองแสง ถังน้ำบนยอด"""
+    p = Piece("big_c", **BIG)
+    r = p.rng
+    z, tilt = -1.5, 0.0
+    X0 = np.array([0.0, 0.0])
+    fl = [(5.4, 4.8, 4.4, 0), (5.0, 4.6, 4.2, 8), (5.3, 4.2, 4.2, -7), (4.4, 4.2, 4.0, 12), (4.6, 3.6, 4.0, -4), (3.6, 3.4, 3.8, 16)]
+    for i, (hx, hy, h, rz) in enumerate(fl):
+        tilt = 3.0 + 1.6 * i
+        with p.at(X0[0], X0[1], z, rz=rz, ry=tilt, rx=-tilt * 0.35):
+            p.box(-hx - 0.5, hx + 0.5, -hy - 0.5, hy + 0.5, -0.35, 0.25, CONL, c=0.8, cb=0.5, d=COND)
+            p.box(-hx + 0.7, hx - 0.7, -hy + 0.7, hy - 0.7, 0.25, h - 0.3, COND, skip="td", c=0.75, cb=0.5)
+            for x in (-hx, hx):
+                for y in (-hy, hy):
+                    p.box(x - 0.25, x + 0.25, y - 0.25, y + 0.25, 0.25, h - 0.3, CON, skip="td", c=0.8)
+            for s_, (w, d) in enumerate(((hx, hy), (hy, hx), (hx, hy), (hy, hx))):
+                with p.at(rz=90 * s_):
+                    m = 3
+                    for k in range(m):                                            # หน้าร้านแต่ละช่อง
+                        a, b = -w + 1.0 + (2 * w - 2) * k / m, -w + 1.0 + (2 * w - 2) * (k + 1) / m
+                        on = (i * 5 + s_ * 3 + k * 7) % 6
+                        cc = (0.85, 0.5, 0.08, 0.65, 0.05, 0.30)[on]
+                        p.rect(a + 0.12, b - 0.12, 0.35, h - 1.0, GOD, -d + 0.66, [cc * 0.6, cc * 0.45, cc, cc])
+                        if cc > 0.4:
+                            p.rect(a + 0.12, b - 0.12, 0.35, 1.25, WOODD, -d + 0.60, 0.9)
+                    n = 5
+                    for k in range(n):                                            # ผ้าใบ
+                        a, b = -w - 0.3 + (2 * w + 0.6) * k / n, -w - 0.3 + (2 * w + 0.6) * (k + 1) / n
+                        if (k * 3 + i + s_ * 2) % 9 == 0:
+                            continue
+                        zz = h - 1.35 + 0.15 * math.sin(k * 2.1 + i)
+                        p.poly([(a, -d - 1.0, zz), (b, -d - 1.0, zz), (b, -d + 0.1, h - 0.35), (a, -d + 0.1, h - 0.35)], ((AWR, AWC), (AWB, AWC), (AWR, WOOD))[(i + s_) % 3][k % 2], 0.8, two=True)
+            if i in (1, 3, 4):                                                    # ป้ายตั้ง
+                with p.at(hx + 0.4, -hy - 0.2, 0.2, rz=(0, 20, -15)[i % 3]):
+                    for q in (0, 180):
+                        with p.at(1.0, 0, 0, rz=q):
+                            p.prism([(-0.85, -1.0), (0.85, -1.0), (0.85, 4.0), (-0.85, 4.0)], -0.22, 0, IRON, c=1.2)
+                            sl, dm = ((GG, GGD), (GO, GOD))[i % 2]
+                            stroke(p, chamfer(-0.7, 0.7, -0.85, 3.85, 0.2), 0.10, sl, -0.25, closed=True, c=0.5)
+                            for k in range(3):
+                                glyph(p, i * 2 + k * 3, 0, 3.0 - k * 1.5, 1.05, sl if k != 1 else dm, -0.26, 0.14, 0.8 if k != 1 else 0.35)
+        ax, ay = math.sin(math.radians(tilt)), math.sin(math.radians(tilt * 0.35))
+        X0 = X0 + np.array([ax, ay]) * h
+        z += h * math.cos(math.radians(tilt))
+    with p.at(X0[0], X0[1], z, ry=14, rx=-5):                                      # ยอด: ดาดฟ้า ถังน้ำ ร่ม
+        p.box(-3.9, 3.9, -3.6, 3.6, -0.35, 0.2, CONL, c=0.8, cb=0.5)
+        p.lathe([(1.5, 1.4), (1.5, 3.6), (0.3, 4.4)], RUST, 9, (-1.4, 0.8, 0), caps=(True, True), angle=35)
+        for x, y in ((-2.3, -0.1), (-0.5, -0.1), (-2.3, 1.7), (-0.5, 1.7)):
+            p.tube([(x, y, 0.2), (x, y, 1.5)], 0.10, IRON, 3, c=1.3)
+        p.tube([(2.0, -1.6, 0.2), (2.1, -1.6, 2.9)], 0.09, IRON, 4, c=1.3)
+        with p.at(2.1, -1.6, 2.4, ry=8):
+            canopy(p, 1.9, 0.8, 8, (AWR, AWC), 0.3, 0.58, miss=(3,))
+        p.tube([(0.6, 2.6, 0.2), (0.6, 2.6, 5.4)], 0.08, IRON, 3, c=1.3)
+        octa(p, 0.6, 2.6, 5.6, 0.30, GR, 1.0, 1.0)
+    for a, b in (((-6.2, -4.6, 2.0), (-1.5, -5.6, 14.5)), ((-6.0, 3.2, 1.0), (0.5, 4.8, 17.0))):       # ท่อเลื้อยข้างตึก
+        m = (np.asarray(a) + b) / 2 + (-1.0, -0.8 if a[1] < 0 else 0.8, 0)
+        p.tube([a, tuple(m), b], 0.42, PIPE, 6, angle=60)
     return p
 
 

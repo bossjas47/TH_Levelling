@@ -23,13 +23,13 @@ GLYPH = (
 
 
 # ---------------------------------------------------------------- ชุด
-def legw(th, z):
-    """น้ำหนักชายเสื้อยาวถึงพื้น: หน้า-ข้างตามขา หลังตามกระดูกชายเสื้อ  ทุกชั้นใช้สูตรเดียวกัน ชั้นผ้าจึงไม่ทะลุกัน"""
+def legw(th, z, knee=True):
+    """น้ำหนักชายเสื้อยาวถึงพื้น (knee=False = ยาวแค่เข่า ไม่ตามหน้าแข้ง): หน้า-ข้างตามขา หลังตามกระดูกชายเสื้อ  ทุกชั้นใช้สูตรเดียวกัน ชั้นผ้าจึงไม่ทะลุกัน"""
     c, s = deg(th)
     c, s, z = np.broadcast_arrays(c, s, np.asarray(z, float))
     hw = 1 - ss(0.95, 0.74, z)
     bs = ss(0.10, 0.85, s) * 0.74
-    u, kn, L = ss(0.80, 0.60, z), ss(0.60, 0.40, z), ss(-0.16, 0.16, c)
+    u, kn, L = ss(0.80, 0.60, z), ss(0.60, 0.40, z) * float(knee), ss(-0.16, 0.16, c)
     r, g = 1 - hw, (1 - hw) * (1 - bs)
     W = {"hips": hw, "coat1": r * bs * (1 - u), "coat2": r * bs * u}
     for k, q in ((".L", L), (".R", 1 - L)):
@@ -41,7 +41,7 @@ def legw(th, z):
 ARC = [-70, -50, -30, -10, 10, 30, 50, 70, 90, 110, 130, 150, 170, 190, 210, 230, 250, 261, 270, 279]      # มุมแนวผ้าร่วมของทุกชั้น (ถี่ตรงกลางหน้า ระหว่างขาสองข้าง)
 
 
-def robe(bt, z0, z1, th, ts, grow, flare, hem=None, back=0.0, fold=0.0, nf=9):
+def robe(bt, z0, z1, th, ts, grow, flare, hem=None, back=0.0, fold=0.0, nf=9, knee=True):
     """ชั้นชายเสื้อคลุม -> (ตารางจุด, น้ำหนัก)  th = มุมของแต่ละแนว  grow = ระยะห่างตัว หรือฟังก์ชันของความสูง"""
     th = np.asarray(th, float)
     c, s = deg(th)
@@ -53,11 +53,11 @@ def robe(bt, z0, z1, th, ts, grow, flare, hem=None, back=0.0, fold=0.0, nf=9):
         g = (grow(z) if callable(grow) else grow) + flare * t ** 1.1 + fold * t * np.cos(np.radians(th * nf))
         G.append(np.stack([c * (q[:, 0] + g), s * (q[:, 1] + g) + back * t * np.maximum(0, s) + 0.002, z], 1))
         Z.append(z)
-    return np.stack(G), legw(np.broadcast_to(th, (len(ts), len(th))), np.stack(Z))
+    return np.stack(G), legw(np.broadcast_to(th, (len(ts), len(th))), np.stack(Z), knee)
 
 
-def strip(m, pts, w, wfn, glyphs, n=7, slot=14, side=(1, 0, 0), knot=7, ink=15, tail=0.045):
-    """แถบกระดาษปลายหางแฉก เขียนลายหมึก  wfn(จุด, สัดส่วน) -> น้ำหนัก"""
+def strip(m, pts, w, wfn, glyphs, n=7, slot=14, side=(1, 0, 0), knot=7, ink=15, tail=0.045, edge=16):
+    """แถบกระดาษปลายหางแฉก เขียนลายหมึก  wfn(จุด, สัดส่วน) -> น้ำหนัก  คืน (ตารางจุด, น้ำหนัก) ไว้ติดของตกแต่งต่อ"""
     q = S.catmull(np.asarray(pts, F), n)
     s = S.norm(np.asarray(side, F))
     d = S.norm(np.gradient(q, axis=0))
@@ -70,13 +70,14 @@ def strip(m, pts, w, wfn, glyphs, n=7, slot=14, side=(1, 0, 0), knot=7, ink=15, 
     W = {k: np.asarray(v, F) for k, v in wfn(G.reshape(-1, 3), t).items()}
     nr = np.cross(d[0], s)
     ctr = q.mean(0) - (nr if nr[1] * q[0, 1] > 0 else -nr) * 0.5
-    m.add(sheet(G, slot, 0.005, slot, 16, W=W, ctr=ctr))
+    m.add(sheet(G, slot, 0.005, slot, edge, W=W, ctr=ctr))
     for r0, r1, g in glyphs:
         for st in GLYPH[g % len(GLYPH)]:
             k = max(4, len(st) + 1)
             m.add(inlay(G, W, [(0.22 + 1.56 * x, r0 + (r1 - r0) * y) for x, y in st], (w * 0.10, w * 0.17, w * 0.05), ink, 0.0035, k))
     if knot is not None:
         m.add(stick(S.bbox(q[0] + d[0] * 0.012, (w * 0.42, 0.011, 0.013), knot, 0.004), G, W))
+    return G, W
 
 
 def cape(m, bt):
@@ -130,11 +131,14 @@ def cape(m, bt):
     return low
 
 
-def bigsleeve(g):
-    """แขนเสื้อทรงกรวย ปากหยดน้ำปลายแหลมห้อยทางด้านศอก (แขนยื่นหน้า = ห้อยลง)  มีซับใน"""
+CONE = ((0.10, 0.060, 0.058, 0.060, 0), (0.33, 0.064, 0.062, 0.078, 0), (0.47, 0.072, 0.067, 0.112, 0.002), (0.61, 0.084, 0.071, 0.172, 0.014), (0.76, 0.100, 0.075, 0.258, 0.050), (0.87, 0.114, 0.079, 0.324, 0.100), (0.945, 0.124, 0.082, 0.374, 0.152), (0.965, 0.127, 0.083, 0.386, 0.168))
+
+
+def bigsleeve(g, rows=CONE, slots=(5, 5, 5, 5, 6, 7, 21), lining=8, edge=21, point=0.62):
+    """แขนเสื้อทรงกรวย ปากหยดน้ำปลายแหลมห้อยทางด้านศอก (แขนยื่นหน้า = ห้อยลง)  มีซับใน
+    rows = (สัดส่วนบนแขน, ครึ่งกว้าง, ยื่นด้านหน้าแขน, ห้อยด้านศอก, ปลายยาวเลยออกไป)   point = ความแหลมของปลาย"""
     u, f, h = P["upperarm.L"], P["forearm.L"], P["hand.L"]
     d1, d2 = S.norm(f - u), S.norm(h - f)
-    rows = ((0.10, 0.060, 0.058, 0.060, 0), (0.33, 0.064, 0.062, 0.078, 0), (0.47, 0.072, 0.067, 0.112, 0.002), (0.61, 0.084, 0.071, 0.172, 0.014), (0.76, 0.100, 0.075, 0.258, 0.050), (0.87, 0.114, 0.079, 0.324, 0.100), (0.945, 0.124, 0.082, 0.374, 0.152), (0.965, 0.127, 0.083, 0.386, 0.168))
     seg = 14
     ph = 2 * math.pi * np.arange(seg) / seg
     cp, sp = np.cos(ph), np.sin(ph)
@@ -146,13 +150,13 @@ def bigsleeve(g):
         d = S.norm(d1 * (1 - v) + d2 * v)
         ey = S.norm(np.array([0, 1.0, 0]) - d * d[1])
         e1 = np.cross(d, ey)
-        k = float(np.interp(t, (0.4, 0.8, 1.0), (0, 0.45, 0.62)))
+        k = float(np.interp(t, (0.4, 0.8, 1.0), (0, 0.72 * point, point)))
         gg = g if t < 0.5 else 1.0
         G.append(c + ey * ((yb - yf) / 2 + (yb + yf) / 2 * cp * gg)[:, None] + e1 * (w * gg * sp * (1 - k * b))[:, None] + d * (ext * b ** 1.6)[:, None] + np.array([-0.30, 0, -0.42]) * (ext * b ** 1.4)[:, None])
         W["upperarm.L"].append(np.full(seg, 1 - v))
         W["forearm.L"].append(np.full(seg, v))
     ctr = np.repeat(np.stack([g_.mean(0) for g_ in G]), seg, 0)
-    return sheet(np.stack(G), 5, 0.008, 8, 21, closed=True, deep=1, W={k: np.concatenate(v).astype(F) for k, v in W.items()}, ctr=ctr, fs=lambda i, j: 7 if i == 5 else (21 if i == 6 else (6 if i == 4 else 5)))
+    return sheet(np.stack(G), slots[0], 0.008, lining, edge, closed=True, deep=1, W={k: np.concatenate(v).astype(F) for k, v in W.items()}, ctr=ctr, fs=lambda i, j: slots[i])
 
 
 def bundle(m):
@@ -373,7 +377,7 @@ def clips(h):
                   at(11, "out5", hip=(0, 0.20, -0.27), hrot=(2, 13, 0), chest=(2, 9, 0), head=(-3, -18, 0), RD=(0.08, 0.99, 0.10, 0.985), RW=(0.86, 0.05, 0.50), RA=(0.1, 1, 0),
                      LD=(-0.08, 0.99, 0.10, 0.985), LW=(-0.50, 0.05, 0.86), LA=(-0.05, 1, 0), **push),
                   at(16, "out", hip=(0, 0.22, -0.28), RD=(0.10, 0.98, 0.16, 0.985), LD=(-0.10, 0.98, 0.16, 0.985)),
-                  at(23, "io", base=G0)], over=tremble(4, 9, 1.4))
+                  at(22, "io", base=G0)], over=tremble(4, 9, 1.4))
 
     # s1 เพลิงหมึก: ปลายจารวาดวงใหญ่กลางอากาศ แล้วฟาดลง
     def ringo(t, c):
@@ -446,7 +450,7 @@ def clips(h):
                    at(53, "out", hip=(0, -0.05, 0.40), hrot=(0, -16, 0), chest=(0, -18, 0), head=(0, 6, 0), RH=(0.20, -0.04, 2.18), RW=(0.45, -0.60, 0.66), RA=(0, 0.6, 0.8), LH=(-0.20, -0.04, 2.18), LW=(-0.35, -0.35, 0.87), LA=(0, 0.9, 0.4), lg=(-0.09, -0.10, -0.62), rg=(0.10, -0.22, -0.52)),
                    at(57, "in", hip=(0, 0.06, -0.46), hrot=(0, 28, 0), chest=(0, 24, 0), head=(0, -36, 0), air=0.0, RH=(0.25, 0.56, 0.42), RW=(0.86, 0.45, 0.22), RA=(0.3, -0.2, -0.9), LH=(-0.25, 0.56, 0.42), LW=(-0.72, 0.30, 0.62), LA=(-0.3, 0.7, -0.6), **{**foot("l", -0.22, 0.20, 20), **foot("r", 0.22, -0.20, -26, 20)}),
                    at(63, "out", hip=(0, 0.06, -0.48), chest=(0, 26, 0)),
-                   at(73, "io", base=G0)], over=halo, stiff=(0.8, 0.8, 1.0),
+                   at(72, "io", base=G0)], over=halo, stiff=(0.8, 0.8, 1.0),
         wind=lambda t: (4 * math.sin(t * 11), -3 + 3 * math.cos(t * 11), 11.0 + 5 * math.sin(t * 19)) if 0.35 < t < 1.75 else (0, 0, 0))
 
 

@@ -8,7 +8,7 @@ import type { DailyId } from './data/quests.ts';
 import type { Order, Shadow } from './data/shadows.ts';
 import type { StatKey, StatMap } from './data/stats.ts';
 
-export const PROTO = 7;
+export const PROTO = 8;
 export const MAX_PLAYERS = 7;
 export const TICK_MS = 50;
 export const SNAP_EVERY = 2;
@@ -118,7 +118,8 @@ export type Down =
   | { t: 'room'; r: number; s: 0 | 1 | 2 }
   | { t: 'boss'; id: number; k: string; ph: number }
   | { t: 'seal'; on: number[]; need: number; got: boolean[]; p: number; end?: 1 }
-  | { t: 'corpse'; id: number; k: number; x: number; z: number; lv: number; tier: number; s: number }
+  /** ศพที่ฉลุเงาได้  of = รหัสตัวที่เพิ่งล้ม */
+  | { t: 'corpse'; id: number; of: number; k: number; x: number; z: number; lv: number; tier: number; s: number }
   | { t: 'carve'; id: number; ok: boolean; sh?: Shadow; left?: number; shard?: number }
   | { t: 'loot'; x: number; z: number; gold?: number; it?: Item[]; gd?: Partial<Goods>; exp?: number; why?: string }
   | { t: 'level'; id: number; lv: number }

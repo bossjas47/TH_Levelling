@@ -1,0 +1,68 @@
+{
+ "height": 4.0,
+ "radius": 0.7,
+ "eye": 3.58,
+ "walkSpeed": 3.66,
+ "boss": true,
+ "attacks": {
+  "cut": {
+   "dur": 2.07,
+   "hit": [
+    1.0
+   ],
+   "shape": "arc",
+   "range": 5.2,
+   "arc": 170,
+   "lunge": 0.8
+  },
+  "cross": {
+   "dur": 2.4,
+   "hit": [
+    1.0,
+    1.4
+   ],
+   "shape": "arc",
+   "range": 4.8,
+   "arc": 190,
+   "lunge": 0.6
+  },
+  "sweep": {
+   "dur": 2.4,
+   "hit": [
+    1.17
+   ],
+   "shape": "sweep",
+   "range": 5.0,
+   "arc": 360
+  },
+  "whistle": {
+   "dur": 2.4,
+   "hit": [
+    1.03
+   ],
+   "shape": "aoe",
+   "range": 15,
+   "count": 10,
+   "delay": 0.9,
+   "radius": 2.0
+  },
+  "dash": {
+   "dur": 2.3,
+   "hit": [
+    1.0
+   ],
+   "shape": "charge",
+   "range": 13,
+   "width": 2.2,
+   "time": 0.5
+  },
+  "stopwatch": {
+   "dur": 3.0,
+   "hit": [
+    1.33
+   ],
+   "shape": "circle",
+   "range": 8.0
+  }
+ }
+}

@@ -633,7 +633,7 @@ def finish(h, name, frames, loop, stiff=(1, 1, 1), wind=None, post=None):
 def steps(ks, i, x, c):
     """ช่วงที่ย้ายเท้าสองข้างระหว่างคีย์: ก้าวทีละข้างและยกเท้า ไม่ลากพื้น"""
     a, b = ks[i][2], ks[i + 1][2]
-    if (ks[i + 1][0] - ks[i][0]) * A.FPS < 3.5 or a["air"] or b["air"]:
+    if (ks[i + 1][0] - ks[i][0]) * A.FPS < 2.5 or a["air"] or b["air"]:
         return c
     d = {s: float(np.linalg.norm(np.asarray(a[s + "f"], float)[:2] - np.asarray(b[s + "f"], float)[:2])) for s in "lr"}
     order = sorted("lr", key=lambda s: -d[s])
@@ -772,7 +772,7 @@ def clips(h):
                   at(13, hip=(0, -0.12, -0.20), hrot=(-50, -4, 0), chest=(-46, -12, 0), head=(94, 6, 0), ap=6.0, cant=22.0, RH=(0.12, -0.64, 1.46), **{**foot("l", -0.13, 0.34, -12, -8, 0.02), **foot("r", 0.17, -0.34, -50, 6)}, **LOOSE),
                   at(15, "out", hip=(0, -0.14, -0.13), hrot=(-44, -9, 0), chest=(-46, -14, 0), head=(88, 12, 0), ap=16.0, cant=30.0, RH=(0.20, -0.68, 1.34), **{**foot("l", -0.13, 0.32, -12, 14, 0.07), **foot("r", 0.17, -0.36, -50, 20, 0.05)}),
                   at(17, "in", hip=(0, -0.10, -0.24), hrot=(-46, 8, 0), chest=(-40, 2, 0), head=(82, -8, 0), ap=8.0, RH=(0.24, -0.60, 1.12), **{**foot("l", -0.14, 0.32, -12), **foot("r", 0.18, -0.36, -50)}),
-                  at(23, "io", base=G0)], over=strain(8, 13, 1.0))
+                  at(22, "io", base=G0)], over=strain(8, 13, 1.0))
     # s1 ศรสามลม: คันนอน บิดตัวกวาดจากขวาไปซ้าย ปล่อยหลายดอกตอนผ่านหน้า
     low = {**foot("l", -0.17, 0.30, 4), **foot("r", 0.20, -0.26, -40)}
     shot(h, "s1", [at(0, base=G0),
