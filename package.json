@@ -8,11 +8,12 @@
     "dev": "tsx tools/dev.ts",
     "host": "npm run build && tsx src/server/node.ts",
     "build": "vite build",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
     "test": "vitest run",
     "cf:dev": "npm run build && wrangler dev",
     "cf:deploy": "npm run build && wrangler deploy",
-    "models": "node tools/pack-models.mjs"
+    "models": "node tools/pack-models.mjs",
+    "thumbs": "node tools/thumbs.mjs"
   },
   "dependencies": {
     "@fontsource/kanit": "^5.3.1",

@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "ngao-phra-nakhon",
+  "main": "src/server/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // ไฟล์เกมทั้งหมดอยู่ใน dist (ไม่กินโควตา) มีแค่สองทางนี้ที่เข้าโค้ดเซิร์ฟเวอร์
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/ws", "/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "CITY", "class_name": "City" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["City"] }],
+  // ปิดไว้เพราะข้อความเกมมีวินาทีละหลายสิบครั้ง เปิดชั่วคราวเมื่อต้องไล่ปัญหา
+  "observability": { "enabled": false }
+}
