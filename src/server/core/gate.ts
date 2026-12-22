@@ -4,7 +4,7 @@ import { type Affix, GATES, type GateDef } from '../../shared/data/gates.ts';
 import { type Good, type Goods, type Item, mobGold, rollItem } from '../../shared/data/items.ts';
 import { type AtkMeta, type GateId, MOBS } from '../../shared/data/mobs.ts';
 import { armyCap, carveChance, carveTries, GRADES, type Shadow } from '../../shared/data/shadows.ts';
-import { expectAtk, expectHp, expGap, mobExp } from '../../shared/data/stats.ts';
+import { danger, expectAtk, expectHp, expGap, mobExp, toughness } from '../../shared/data/stats.ts';
 import { buildDungeon, type Dungeon, type Room, roomSpot } from '../../shared/dungeon.ts';
 import type { Up } from '../../shared/net.ts';
 import { clamp, dist2, Rng } from '../../shared/rng.ts';
@@ -110,7 +110,7 @@ export class GateZone extends Battle {
     const g = this.g, n = this.live().length, R = this.rng, mob = () => ({ k: R.weigh(g.mobs) });
     const elite = () => ({ k: R.pick(g.elites), elite: true });
     if (r.kind === 'chest') return [Array.from({ length: 3 + Math.floor(n / 3) }, mob)];
-    const extra = Math.floor((n - 1) * 0.7);
+    const extra = Math.floor((n - 1) * 1.2);
     if (r.kind === 'elite') return [Array.from({ length: 5 + extra }, mob), [elite(), ...(n >= 4 || this.frenzy ? [elite()] : []), ...Array.from({ length: 2 + Math.floor(extra / 2) }, mob)]];
     const total = 7 + R.int(3) + extra, a = Math.ceil(total * 0.55), w = [Array.from({ length: a }, mob), Array.from({ length: total - a }, mob)] as RoomRun['waves'];
     if (r.depth >= 2 && R.chance(this.frenzy ? 0.7 : 0.38)) w[1] = [elite(), ...w[1]!.slice(0, 2)];
@@ -128,10 +128,12 @@ export class GateZone extends Battle {
   /** สร้างมอนหนึ่งตัว */
   private mob(k: string, x: number, z: number, room: number, elite = false): Npc {
     const d = MOBS[k]!, n = Math.max(1, this.live().length), up = elite && d.tier === 0;
-    const hp = d.hp * (up ? 3.6 : 1) * expectAtk(this.lv) * (1 + (d.tier === 2 ? 0.6 : 0.35) * (n - 1)) * (this.frenzy ? 1.2 : 1);
+    const hp = d.hp * (up ? 3.6 : 1) * expectAtk(this.lv) * toughness(this.lv, d.tier === 2) * (1 + (d.tier === 2 ? 0.8 : elite ? 0.4 : 0.22) * (n - 1)) * (this.frenzy ? 1.2 : 1);
     const m = new Npc(this.id16(), k, this.lv, 0, Math.round(hp));
-    m.x = x; m.z = z; m.room = room; m.pow = d.atk * expectHp(this.lv) * (up ? 1.35 : 1) * (this.frenzy ? 1.15 : 1); m.dr = [0.2, 0.28, 0.33][d.tier]!;
-    if (up) { m.poise = m.poiseMax = d.poise * 3; }
+    m.x = x; m.z = z; m.room = room; m.pow = d.atk * expectHp(this.lv) * danger(this.lv) * (up ? 1.35 : 1) * (1 + 0.04 * (n - 1)) * (this.frenzy ? 1.15 : 1); m.dr = [0.2, 0.28, 0.33][d.tier]!;
+    if (up) m.poiseMax = d.poise * 3;
+    if (d.tier || up) m.poiseMax *= (1 + (d.tier === 2 ? 0.55 : 0.25) * (n - 1)) * (1 + 0.012 * (this.lv - 1));
+    m.poise = m.poiseMax;
     if (d.tier === 1 || up) {
       const all: Affix[] = ['swift', 'iron', 'leech', 'burst'];
       const c = this.frenzy ? 2 : this.lv >= 5 ? 1 : 0;

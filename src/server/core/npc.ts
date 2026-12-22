@@ -15,7 +15,7 @@ export class Npc implements Body {
   x = 0; z = 0; yaw = 0; r = 0.5;
   hp = 1; pow = 1; dr = 0.2;
   st: number = ST.idle;
-  poise = 10; poiseMax = 10;
+  poise = 10; poiseMax = 10; /** หลังเซหนัก ช่วงนี้ทนเซเป็นพิเศษ */ firmEnd = 0;
   stagEnd = 0; wakeAt = 0; cdAt = 0; scanAt = 0; pathAt = 0; freeAt = 0;
   act: Act | null = null;
   tg: Body | null = null;

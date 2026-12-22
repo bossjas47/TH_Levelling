@@ -264,7 +264,7 @@ export abstract class Battle extends Zone {
 
   debuff(n: Npc, id: DebuffId, sec: number, v: number, src: Player | null) {
     const now = this.now, boss = n.tier === 2;
-    if (boss && (id === 'stun' || id === 'root')) { n.poise -= n.poiseMax * 0.12; return; }
+    if (boss && (id === 'stun' || id === 'root')) { n.poise -= n.def.poise * 0.12 * (n.firmEnd > now ? 0.2 : 1); return; }
     if (n.tier === 1 && (id === 'stun' || id === 'root')) sec *= 0.5;
     if (boss && id === 'slow') v *= 0.4;
     const o = n.deb.get(id);
@@ -291,7 +291,7 @@ export abstract class Battle extends Zone {
     if (n.hp <= 0) { this.kill(n, o.by ?? null); return; }
     if (!n.tg && o.by) n.tg = o.by;
     if (o.st && n.stagEnd <= now) {
-      n.poise -= o.st * (n.affix.includes('iron') ? 0.6 : 1);
+      n.poise -= o.st * (n.affix.includes('iron') ? 0.6 : 1) * (n.firmEnd > now ? 0.2 : 1);
       if (n.poise <= 0) {
         n.poise = n.poiseMax;
         const s = n.tier === 2 ? 4.6 : n.tier === 1 ? 2.2 : 0.5;
@@ -308,6 +308,7 @@ export abstract class Battle extends Zone {
   }
   stagger(n: Npc, s: number) {
     n.stagEnd = this.now + s * 1000; n.act = null; n.st = ST.stagger;
+    if (n.tier) n.firmEnd = n.stagEnd + (n.tier === 2 ? 9000 : 4000);
     n.cdAt = Math.max(n.cdAt, n.stagEnd + 250);
     this.shots = this.shots.filter((q) => !(q.carry && q.src === n));
     this.bcast({ t: 'stag', id: n.id, s: r2(s), big: n.tier > 0 ? 1 : undefined });
@@ -525,7 +526,7 @@ export abstract class Battle extends Zone {
       this.runAct(n);
       if (now < n.act.end) { n.st = ST.attack; return; }
       n.act = null;
-      const f = n.own ? 0.22 : n.tier === 2 ? [1, 0.8, 0.62][n.phase - 1]! : 1, [a, b] = n.def.cd;
+      const f = n.own ? 0.22 : n.tier === 2 ? [1, 0.8, 0.62][n.phase - 1]! / (1 + 0.1 * (this.players.size - 1)) : 1, [a, b] = n.def.cd;
       n.cdAt = now + (n.chain > 0 ? 90 : rr(a, b) * f * 1000 * (n.affix.includes('swift') ? 0.75 : 1));
     }
     if (now >= n.scanAt || !n.tg?.alive) { n.scanAt = now + 380 + rnd() * 240; n.tg = n.own ? this.ghostTarget(n) : this.mobTarget(n); n.way = null; }
@@ -534,7 +535,7 @@ export abstract class Battle extends Zone {
     const dx = tg.x - n.x, dz = tg.z - n.z, dist = Math.hypot(dx, dz), gap = dist - tg.r - n.r;
     if (now >= n.cdAt && !n.is('root', now)) {
       const a = this.pickAttack(n, gap);
-      if (a && (n.own || n.tier > 0 || tg instanceof Npc || this.token(tg))) { this.attack(n, a, tg); return; }
+      if (a && (n.own || n.tier > 0 || tg instanceof Npc || this.token(tg))) { this.attack(n, a, n.tier === 2 && !n.own ? this.whim(n, a, tg) : tg); return; }
     }
     // เคลื่อนที่
     if (n.is('root', now)) { n.st = ST.idle; n.yaw = turnTo(n.yaw, yawTo(dx, dz), dt * 4); return; }
@@ -593,7 +594,7 @@ export abstract class Battle extends Zone {
       if (s < bs) { bs = s; best = p; }
     }
     for (const g of this.npcs.values()) if (g.own && g.alive && g.st !== ST.hidden && this.hostile(n.team, g.team)) {
-      const w = this.packs.get(g.own.id)?.order === 'guard' ? 0.7 : 1.25, s = Math.sqrt(dist2(n.x, n.z, g.x, g.z)) * w * (n.tg === g ? 0.8 : 1) + 0.6;
+      const w = this.packs.get(g.own.id)?.order === 'guard' ? 0.8 : 1.6, s = Math.sqrt(dist2(n.x, n.z, g.x, g.z)) * w * (n.tg === g ? 0.8 : 1) + 0.6;
       if (s < bs) { bs = s; best = g; }
     }
     return best;
@@ -613,6 +614,13 @@ export abstract class Battle extends Zone {
     for (const u of this.npcs.values()) if (!u.immune && u.st !== ST.hidden) see(u, u.id);
     if (this.kind === 'duel') for (const u of this.live()) if (!u.has('veil', this.now)) see(u, u.id);
     return best;
+  }
+  /** บอสไม่จ้องคนเดียวตลอด: ท่าระยะไกลสุ่มหันไปหาเพื่อนคนอื่นด้วย */
+  private whim(n: Npc, a: string, tg: Body): Body {
+    const m = n.meta.attacks[a]!, R = m.range ?? 10;
+    if (!['leap', 'charge', 'projectile'].includes(m.shape) || (n.tauntBy && n.tauntEnd > this.now) || rnd() > 0.55) return tg;
+    const l = [...this.players.values()].filter((p) => p.ready && p.alive && p !== tg && this.reachable(n, p) && !p.has('veil', this.now) && dist2(p.x, p.z, n.x, n.z) < R * R && dist2(p.x, p.z, n.x, n.z) > 9);
+    return l.length ? l[Math.floor(rnd() * l.length)]! : tg;
   }
   /** จำกัดจำนวนตัวที่รุมผู้เล่นพร้อมกัน */
   private token(tg: Body) {
@@ -675,7 +683,7 @@ export abstract class Battle extends Zone {
       case 'circle': simple({ k: 'circle', r: m.radius ?? m.range ?? 3 }); break;
       case 'slam': simple({ k: 'circle', ...slamOf(m) }); break;
       case 'aoe': {
-        const c = m.count ?? 3, R = m.radius ?? 1.9, foes = this.foes(n, (m.range ?? 12) + 4);
+        const c = (m.count ?? 3) + (n.tier === 2 && !n.own ? Math.floor((this.players.size - 1) * 0.7) : 0), R = m.radius ?? 1.9, foes = this.foes(n, (m.range ?? 12) + 4);
         pts = [];
         for (let i = 0; i < c; i++) {
           const f = foes[i % Math.max(1, foes.length)], first = i < foes.length;

@@ -29,7 +29,7 @@ export function shadowPower(s: Shadow): number {
 export function shadowStats(s: Shadow, might: number) {
   const p = shadowPower(s), m = MOBS[s.k];
   const tank = m?.role === 'tank' ? 1.5 : m?.role === 'boss' ? 1.3 : m?.role === 'ranged' || m?.role === 'support' || m?.role === 'flyer' ? 0.75 : 1;
-  return { atk: expectAtk(s.l) * 0.19 * p * might, hp: Math.round(expectHp(s.l) * 0.95 * p * tank * (0.6 + 0.4 * might)) };
+  return { atk: expectAtk(s.l) * 0.34 * p * might, hp: Math.round(expectHp(s.l) * 0.95 * p * tank * (0.6 + 0.4 * might)) };
 }
 export const shadowExpNext = (l: number) => (l >= LEVEL_CAP ? Number.POSITIVE_INFINITY : Math.round(26 * mobExp(l) * (0.6 + 0.02 * l)));
 /** มานาที่เสียเมื่อเงาก่อร่างใหม่ */

@@ -62,6 +62,9 @@ export const MILESTONES: Record<StatKey, { at: number; mods?: Mods; perk?: Perk 
 export const expectAtk = (l: number) => 62 + 22 * (l - 1) + 0.04 * (l - 1) * (l - 1);
 /** เลือดที่ผู้เล่นทั่วไปควรมี ณ เลเวลนั้น */
 export const expectHp = (l: number) => 390 + 38 * (l - 1) + 0.12 * (l - 1) * (l - 1);
+/** ผู้เล่นโตเร็วกว่าเส้นข้างบนเพราะของ สกิล และกองเงา เกตจึงต้องหนาและดุขึ้นตามเลเวล */
+export const toughness = (l: number, boss: boolean) => 1 + (boss ? 0.032 : 0.014) * (l - 1);
+export const danger = (l: number) => 1.05 + 0.02 * (l - 1);
 /** ค่าประสบการณ์จากมอนตัวเล็กหนึ่งตัว */
 export const mobExp = (l: number) => 10 * (1 + 0.18 * (l - 1));
 /** ค่าประสบการณ์ที่ต้องใช้เพื่อขึ้นเลเวลถัดไป (หนึ่งเกตจบให้ราว 72 หน่วยมอนเล็ก) */
