@@ -25,7 +25,7 @@ export class Unit {
   hp = 1; lag = 1; mx = 1; st: number = ST.spawn; tm = 0; own = 0; g = 0; stars = 0; lv = 1; name: string; boss = false; af: Affix[] = []; s = 0;
   cu: CrowdUnit | null = null; crowd: Crowd | null = null;
   readonly buf: Snap[] = []; atk: Atk | null = null; readonly glow: THREE.Color; readonly deb = new Map<string, number>();
-  born = 0; dead = 0; keep = 0; seen = 0; stagT = 0; hurtAt = -9; hopT = 0; hopH = 0; shake = 0; ph = 1; gone = false; hold = 0;
+  born = 0; dead = 0; keep = 0; seen = 0; stagT = 0; hurtAt = -9; flashAt = -9; hopT = 0; hopH = 0; shake = 0; ph = 1; gone = false; hold = 0;
   constructor(readonly id: number, k: number) { this.k = MOB_IDS[k]!; this.def = MOBS[this.k]!; this.meta = MOB_META[this.k] ?? { height: 2, radius: 0.5, eye: 1.5, walkSpeed: 3, attacks: {} }; this.name = this.def.name; this.glow = hex(this.def.glow, 1.3); this.r = this.meta.radius; }
   get alive() { return !this.dead && this.hp > 0; }
   /** จุดกลางลำตัวไว้วางเอฟเฟกต์ */ get mid() { return this.y + this.hop + (this.meta.hover ?? 0) * 0.6 + this.h * 0.5; }
@@ -114,7 +114,8 @@ export class Units {
     }
   }
   /** ถูกตี: กระพริบ สะท้าน */
-  strike(u: Unit, yaw: number, pow: number) { if (u.cu) u.cu.flash = 0.85; u.hurtAt = this.t; u.shake = Math.min(1, u.shake + 0.35 + pow * 0.4); if (u.def.tier === 0 && !u.atk && u.st !== ST.stagger && u.cu && u.stagT <= 0) { u.cu.play('hit', { loop: false, restart: true, fade: 0.04, speed: 1.5 }); u.stagT = 0.2; } void yaw; }
+  strike(u: Unit, yaw: number, pow: number) { // ตัวใหญ่โดนรุมจะไม่ขาววาบตลอดเวลา
+    const big = u.def.tier === 2, soft = pow < 0.2; if (u.cu && this.t - u.flashAt > (big ? 0.24 : 0.1)) { u.flashAt = this.t; u.cu.flash = Math.max(u.cu.flash, soft ? (big ? 0.14 : 0.35) : big ? 0.42 : 0.85); } u.hurtAt = this.t; u.shake = Math.min(1, u.shake + 0.35 + pow * 0.4); if (u.def.tier === 0 && !u.atk && u.st !== ST.stagger && u.cu && u.stagT <= 0) { u.cu.play('hit', { loop: false, restart: true, fade: 0.04, speed: 1.5 }); u.stagT = 0.2; } void yaw; }
   stagger(id: number, s: number, big: boolean) { const u = this.map.get(id); if (!u) return; this.halt(u); u.stagT = s; u.cu?.play(u.cu.model.clips.has('stagger') ? 'stagger' : 'hit', { loop: big, restart: true, fade: 0.06, speed: big ? 1 : 0.8 }); if (big) { this.fx.word('เสียหลัก!', u.x, u.y + u.h + 0.5, u.z, COL.gold, 1.3); this.fx.halo(u.x, u.mid, u.z, u.h * 0.7, COL.gold, 0.35, 1.6); this.fx.sound('break', u.x, u.z); } }
   launch(id: number) { const u = this.map.get(id); if (u) { u.hopT = 0.6; u.hopH = u.def.tier === 0 ? 1.5 : 0.5; } }
   remove(id: number, how: 'die' | 'fade' | 'gone') {

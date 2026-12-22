@@ -35,9 +35,9 @@ float ln( float d, float w ) { float e = fwidth( d ) + 0.004; return smoothstep(
 vec4 warn( float d, float g, float p ) {
   float e = fwidth( d ) + 0.005, in1 = smoothstep( -e, e, d ); if ( in1 < 0.01 ) return vec4( 0.0 );
   float hat = smoothstep( 0.42, 0.50, abs( fract( ( q.x + q.y ) * 1.15 - uTime * 0.35 ) - 0.5 ) * 2.0 * 0.5 + 0.18 );
-  float fill = smoothstep( 0.0, 0.02, p - g ), front = smoothstep( 0.07, 0.0, abs( p - g ) ) * step( 0.02, p );
+  float fill = smoothstep( 0.0, 0.02, p - g ), front = smoothstep( 0.42, 0.0, abs( p - g ) * vB.y ) * step( 0.02, p );
   float edge = smoothstep( 0.17, 0.09, d ), glow = smoothstep( 0.75, 0.0, d );
-  vec3 M = vC.rgb; vec3 c = M * ( 0.16 + 0.20 * hat + 0.26 * glow + fill * 0.36 ); c += ( M * 1.1 + 0.55 ) * edge + ( M * 0.9 + 0.45 ) * front; float hot = smoothstep( 0.86, 1.0, p ); c += ( M + 0.5 ) * hot * 0.55;
+  vec3 M = vC.rgb; vec3 c = M * ( 0.16 + 0.20 * hat + 0.26 * glow + fill * 0.36 ); c += ( M * 1.1 + 0.55 ) * edge + ( M * 0.9 + 0.32 ) * front; float hot = smoothstep( 0.86, 1.0, p ); c += ( M * 0.34 + 0.07 ) * hot;
   return vec4( c, 0.30 + 0.24 * fill + 0.3 * edge ) * in1; }
 void main() {
   float K = floor( vB.x + 0.5 ), R = vB.y, W = vB.z, p = vB.w, r = length( q ), a = atan( q.x, q.y ), A = vC.a; vec3 C = vC.rgb; vec4 o = vec4( 0.0 );

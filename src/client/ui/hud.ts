@@ -123,7 +123,7 @@ export class Hud {
   private boss(real: number) {
     const g = this.g, B = g.boss, on = !!B && !B.dead && !!g.me; css(this.bossEl, 'display', on ? '' : 'none'); cls(this.root, 'bossy', on); if (!on || !B) { this.lagB = 1; return; }
     this.lagB = Math.max(B.hp, this.lagB - real * (0.05 + (this.lagB - B.hp) * 1.2)); css(this.bossH, 'transform', `scaleX(${B.hp.toFixed(3)})`); css(this.bossL, 'transform', `scaleX(${this.lagB.toFixed(3)})`); text(this.bossN, B.name); text(this.bossS, `เลเวล ${B.lv}   ${B.af.map((a) => AFFIXES[a].name).join(' · ')}   ${pct(B.hp)}`);
-    const s = g.seal; cls(this.bossEl, 'shut', !!s); css(this.sealEl, 'display', s ? '' : 'none'); if (s) { text(this.sealT, `${GATES[g.zone!.g!].seal.hint}`); if (this.sealI.childElementCount !== s.got.length) fill(this.sealI, s.got.map(() => h('i'))); s.got.forEach((q, i) => cls(this.sealI.children[i]!, 'on', q)); }
+    const s = g.seal; cls(this.bossEl, 'shut', !!s); css(this.sealEl, 'display', s ? '' : 'none'); if (s) { text(this.sealT, `${GATES[g.zone!.g!].seal.hint}${g.ghosts().length < s.got.length ? ' วงที่ว่างเข้าไปยืนเองได้' : ''}`); if (this.sealI.childElementCount !== s.got.length) fill(this.sealI, s.got.map(() => h('i'))); s.got.forEach((q, i) => cls(this.sealI.children[i]!, 'on', q)); }
   }
 
   /** ป้ายที่ตามตำแหน่งในโลก */
