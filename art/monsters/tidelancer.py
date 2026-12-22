@@ -344,13 +344,13 @@ class Flow:
             left.remove(n)
         self.topo = ok
 
-    def hang(self, bones, stiff=20.0, hang=20.0, damp=5.0, drift=0.12, phase=0.0, rad=0.03, limit=60.0, ground=None, hit=None, ref=None, spill=None):
+    def hang(self, bones, stiff=20.0, hang=20.0, damp=5.0, drift=0.12, phase=0.0, rad=0.03, limit=60.0, ground=None, hit=None, ref=None, spill=None, firm=False):
         """bones = สายกระดูกจากโคนไปปลาย  stiff ดึงกลับรูปเดิมเทียบกระดูกแม่ / hang ห้อยตามแรงโน้มถ่วง / damp หนืด / drift ไหลเอื่อย
         limit = องศาที่งอได้มากสุดเทียบกระดูกแม่  (ทุกค่าใส่ค่าเดียวหรือ (โคน, ปลาย))
         ground = ระยะลอยจากพื้นของแกนกระดูก (รัศมีหาง)  hit = กลุ่มแคปซูลที่ชน เช่น ("leg",)  None = ทุกอัน
         ref = วัดทิศพักเทียบกระดูกนี้แทนกระดูกแม่ (โคมห้อยใต้แขนที่ชูขึ้นเหนือหัว)
-        spill = ทิศ (x, y) ที่ชายผ้าแผ่ออกเมื่อกองถึงพื้น"""
-        self.dyn.append(dict(bones=list(bones), stiff=stiff, hang=hang, damp=damp, drift=drift, phase=phase, rad=rad, limit=limit, ground=ground, hit=hit, ref=ref, spill=spill))
+        spill = ทิศ (x, y) ที่ชายผ้าแผ่ออกเมื่อกองถึงพื้น  firm = ไม่อ่อนแรงตาม self.limp (หางที่คีย์ท่าไว้)"""
+        self.dyn.append(dict(bones=list(bones), stiff=stiff, hang=hang, damp=damp, drift=drift, phase=phase, rad=rad, limit=limit, ground=ground, hit=hit, ref=ref, spill=spill, firm=firm))
         self._lev = None
         return self
 
@@ -400,12 +400,12 @@ class Flow:
                 g = lambda v: v if not hasattr(v, "__len__") else v[0] + (v[1] - v[0]) * l / max(1, k - 1)
                 p = rg.bones[n][0]
                 d = rg.tail(n) - rg.head(n)
-                lev[l].append((ci, n, p, rg.head(n) - rg.head(p), A._n(d), float(np.linalg.norm(d)), g(ch["stiff"]), g(ch["hang"]), g(ch["damp"]), g(ch["drift"]), ch["phase"], g(ch["rad"]), math.radians(g(ch["limit"])), g(ch["ground"]) if ch.get("ground") is not None else g(ch["rad"]) * 0.5, [1.0 if ch.get("hit") is None or c[5] in ch["hit"] else 0.0 for c in self.caps], ch.get("ref") or p, ch.get("spill") or (0, 0)))
+                lev[l].append((ci, n, p, rg.head(n) - rg.head(p), A._n(d), float(np.linalg.norm(d)), g(ch["stiff"]), g(ch["hang"]), g(ch["damp"]), g(ch["drift"]), ch["phase"], g(ch["rad"]), math.radians(g(ch["limit"])), g(ch["ground"]) if ch.get("ground") is not None else g(ch["rad"]) * 0.5, [1.0 if ch.get("hit") is None or c[5] in ch["hit"] else 0.0 for c in self.caps], ch.get("ref") or p, ch.get("spill") or (0, 0), float(bool(ch.get("firm")))))
         out = []
         for l, it in enumerate(lev):
             col = lambda i: np.array([x[i] for x in it], float)
             o = dict(ci=[x[0] for x in it], n=[x[1] for x in it], p=[x[2] for x in it], off=np.array([x[3] for x in it]), d0=np.array([x[4] for x in it]), L=col(5)[:, None],
-                     ka=col(6)[:, None], kb=col(7)[:, None], c=col(8)[:, None], amp=col(9), ph=col(10), rad=col(11), lim=col(12), gr=col(13), hit=np.array([x[14] for x in it], float).reshape(len(it), -1), q=[x[15] for x in it], sp=np.array([(*x[16], 0.0) for x in it], float))
+                     ka=col(6)[:, None], kb=col(7)[:, None], c=col(8)[:, None], amp=col(9), ph=col(10), rad=col(11), lim=col(12), gr=col(13), hit=np.array([x[14] for x in it], float).reshape(len(it), -1), q=[x[15] for x in it], sp=np.array([(*x[16], 0.0) for x in it], float), fm=col(17)[:, None])
             if l:
                 pc = lev[l - 1]
                 o["par"] = np.array([[x[0] for x in pc].index(ci) for ci in o["ci"]])
@@ -483,7 +483,8 @@ class Flow:
                     e = ph + o["ph"] - l * 0.85
                     fl = np.stack([np.sin(e), 0.7 * np.sin(e * 1.0 + 1.3), 0.35 * np.cos(e * 1.0)], -1) * o["amp"][:, None] * self.calm + wd
                     x = X[l]
-                    acc = o["ka"] * km * (bs + o["L"] * dA - x) + o["kb"] * (2.6 - 1.6 * km) * (bs + o["L"] * dB - x) - o["c"] * (self.slack + (1 - self.slack) * km) * (V[l] - fl)
+                    kv = km + (1 - km) * o["fm"]
+                    acc = o["ka"] * kv * (bs + o["L"] * dA - x) + o["kb"] * (2.6 - 1.6 * kv) * (bs + o["L"] * dB - x) - o["c"] * (self.slack + (1 - self.slack) * kv) * (V[l] - fl)
                     v = V[l] + acc * dt
                     xn = x + v * dt
                     for i1, j1, mx in o["lk"]:
@@ -505,7 +506,7 @@ class Flow:
                     dn = xn - bs
                     dn = dn / np.maximum(_len(dn), 1e-9)
                     ca_ = (dn * dA).sum(-1)
-                    lim = np.minimum(o["lim"] * (2.2 - 1.2 * km), 2.1) if km < 1 else o["lim"]        # หมดแรงแล้วพับได้มากขึ้น
+                    lim = np.minimum(o["lim"] * (2.2 - 1.2 * kv[:, 0]), np.maximum(o["lim"], 2.1)) if km < 1 else o["lim"]        # หมดแรงแล้วพับได้มากขึ้น
                     bad = ca_ < np.cos(lim)
                     if bad.any():                            # งอเกินข้อ: ดึงกลับมาที่ขอบกรวย
                         q = dn - dA * ca_[:, None]
@@ -588,6 +589,14 @@ class Giant(Flow, A.Humanoid):
                     ax, an = -ax, 2 * math.pi - an
                 F = np.array(Matrix.Rotation(an * w, 3, ax)) @ F0
                 o[m], o[n] = F[:, 1], F[:, 0]
+            if all(float(d.get("two") or 0) > 0.5 and d.get("la") is not None and d.get("ra") is not None for d in (a, b)):
+                def turn(d):                                         # มุมของนิ้วซ้ายรอบด้าม วัดจากนิ้วขวา
+                    v = A._frame(d["rw"], d["ra"]).T @ np.asarray(d["la"], float)
+                    return math.atan2(v[2], v[0])
+                p, r = turn(a), turn(b)
+                r = p + (r - p + math.pi) % (2 * math.pi) - math.pi
+                f = p + (r - p) * w
+                o["la"] = A._frame(o["rw"], o["ra"]) @ np.array((math.cos(f), 0, math.sin(f)))
         return o, fk
 
     def pose(self, base=None, **kw):
@@ -929,7 +938,7 @@ def animate(g):
     g.hang(["apron1", "apron2"], stiff=(30, 20), hang=(24, 26), damp=6, drift=(0.05, 0.16), phase=3.0, rad=0.03, limit=(70, 40))
     claw = lambda o=0.0: {"@fing.L": (0, 0, -26 - o), "@thumb.L": (0, 12, -14)}
     B = g.pose(hip=(0.01, 0, -0.050), hrot=(20, 3, 0), chest=(8, 3, 0), head=(-26, 3, 0), rh=(0.30, 0.14, -0.33), rw=(0.05, 0.17, 1), ra=(0.2, 0.9, -0.3), re=(0.8, -0.5, -0.4),
-               lh=(-0.34, 0.06, -0.41), lw=(0.25, 0.9, -0.25), le=(-0.8, -0.5, -0.2), rf=(0.17, -0.11, 0), lf=(-0.16, 0.18, 0), rfr=(-26, 0), lfr=(8, 0), two=0.0, gd=0.5)
+               lh=(-0.34, 0.06, -0.41), lw=(0.25, 0.9, -0.25), la=(-0.05, 0.3, -1), le=(-0.8, -0.5, -0.2), rf=(0.17, -0.11, 0), lf=(-0.16, 0.18, 0), rfr=(-26, 0), lfr=(8, 0), two=0.0, gd=0.5)
 
     def idle(p):
         s, c = math.sin(2 * math.pi * p), math.cos(2 * math.pi * p)
@@ -960,12 +969,14 @@ def animate(g):
     P = g.pose
     coil = P(B, hip=(0.05, -0.17, -0.20), hrot=(-36, 12, 0), chest=(-30, 6, 5), head=(62, -12, -4), two=1, gd=0.50, slide=-0.30, RH=(0.30, -0.36, 1.05), RW=(-0.08, 1, 0.02), RA=(-0.3, 0.1, -1), LA=(0.6, 0.2, -0.6),
              re=(0.6, -0.9, 0.2), LH=(-0.05, 0.15, 1.05), rf=(0.21, -0.32, 0), rfr=(-58, 0), lf=(-0.14, 0.26, 0), lfr=(4, 0))
-    lunge = P(B, hip=(0, 0.31, -0.18), hrot=(28, 15, 0), chest=(34, 9, -5), head=(-54, -18, 0), two=0, slide=0.34, RH=(0.06, 1.12, 1.10), RW=(-0.02, 1, -0.02), RA=(0.3, 0.2, -1), LH=(-0.44, -0.10, 1.16), LW=(-0.6, -0.5, 0.4),
-              le=(-0.6, -0.8, 0.4), rf=(0.11, 0.55, 0), rfr=(-2, 0), lf=(-0.17, -0.26, 0), lfr=(34, 32))
-    over = P(lunge, hip=(0, 0.35, -0.22), hrot=(34, 17, 0), chest=(42, 10, -8), head=(-64, -20, 0), slide=0.42, RH=(0.0, 1.17, 1.03), RW=(-0.05, 1, -0.05), LH=(-0.46, -0.12, 1.26))
+    lunge = P(B, hip=(0, 0.31, -0.18), hrot=(28, 15, 0), chest=(34, 9, -5), head=(-54, -18, 0), two=0, slide=0.34, RH=(0.06, 1.12, 1.10), RW=(-0.02, 1, -0.02), RA=(0.3, 0.2, -1), LH=(-0.50, 0.24, 1.02), LW=(0.2, 0.5, 0.85), LA=(-0.65, 0.35, -0.45),
+              le=(-0.8, -0.5, -0.1), rf=(0.11, 0.55, 0), rfr=(-2, 0), lf=(-0.17, -0.26, 0), lfr=(34, 32))
+    over = P(lunge, hip=(0, 0.35, -0.22), hrot=(34, 17, 0), chest=(42, 10, -8), head=(-64, -20, 0), slide=0.42, RH=(0.0, 1.17, 1.03), RW=(-0.05, 1, -0.05), LH=(-0.52, -0.12, 1.10), LW=(-0.1, -0.2, 1), LA=(-0.7, -0.6, -0.4))
+    push = P(B, hip=(0.02, 0.10, -0.20), hrot=(-2, 14, 0), chest=(4, 8, 0), head=(2, -16, 0), two=0, slide=0.05, RH=(0.24, 0.46, 1.06), RW=(-0.05, 1, 0.0), RA=(0.0, 0.15, -1), LH=(-0.16, 0.52, 1.02), LW=(0.1, 0.9, 0.3), LA=(0.45, 0.3, -0.7),
+             re=(0.7, -0.8, 0.1), rf=(0.16, 0.12, 0.05), rfr=(-28, 6), lf=(-0.155, 0.02, 0), lfr=(18, 8))
     rec = P(B, hip=(0.02, 0.13, -0.12), hrot=(14, 8, 0), chest=(12, 4, 0), head=(-24, -6, 0), slide=0.08, RH=(0.28, 0.46, 1.06), RW=(0.05, 0.62, 0.8), rf=(0.15, 0.20, 0.09), rfr=(-14, 12), lf=(-0.16, 0.0, 0), lfr=(14, 8))
     g.clip("attack1", [K(0, base=B), K(0.30, "io", base=A.merge(coil, hip=(0.03, -0.08, -0.12), hrot=(-16, 8, 0), chest=(-12, 4, 2), head=(26, -8, 0), slide=-0.1)), K(0.62, "out", base=coil),
-                       K(0.80, "io", base=A.merge(coil, hip=(0.055, -0.19, -0.22), chest=(-34, 7, 6)), slide=-0.36), K(0.90, "in", base=lunge), K(1.00, "out", base=over), K(1.16, "io", base=lunge), K(1.40, "io", base=rec), K(1.62, "io", base=B)])
+                       K(0.80, "io", base=A.merge(coil, hip=(0.055, -0.19, -0.22), chest=(-34, 7, 6)), slide=-0.36), K(0.86, "in", base=push), K(0.92, "lin", base=lunge), K(1.03, "out", base=over), K(1.18, "io", base=A.merge(over, hip=(0, 0.33, -0.20), chest=(38, 9, -6))), K(1.40, "io", base=rec), K(1.62, "io", base=B)])
 
     # ---- attack2 กวาด: บิดตัวเก็บทวนไว้หลังขวา -> กวาดเต็มวงไปซ้าย
     c1 = P(B, hip=(0.05, -0.06, -0.18), hrot=(-34, 8, 4), chest=(-40, 6, 8), head=(66, -10, -6), two=1, gd=-0.42, RH=(0.42, -0.16, 1.05), RW=(0.62, -0.76, 0.16), re=(0.9, -0.4, 0.2), LH=(0.12, 0.12, 1.0), rf=(0.23, -0.20, 0), rfr=(-50, 0), lf=(-0.15, 0.22, 0), lfr=(2, 0))
@@ -979,12 +990,13 @@ def animate(g):
     # ---- attack3 กระโดดปัก: ย่อลึก -> ทะยาน ทวนกลับหัวเหนือศีรษะ -> ปักลง
     d1 = P(B, hip=(0, -0.08, -0.40), hrot=(6, 36, 0), chest=(4, 16, 0), head=(-10, -44, 0), two=1, gd=-0.36, slide=-0.20, RH=(0.28, 0.24, 0.66), RW=(0.16, 0.95, 0.30), RA=(-0.2, 0.2, -1), LH=(-0.05, 0.1, 0.7), rf=(0.19, -0.08, 0), lf=(-0.17, 0.14, 0), rfr=(-24, 0), lfr=(12, 0))
     a1 = P(B, hip=(0, 0.04, 0.58), hrot=(0, -10, 0), chest=(0, -12, 0), head=(0, 26, 0), two=1, gd=-0.28, slide=-0.62, RH=(0.07, 0.24, 2.34), RW=(0.0, 0.50, -0.86), RA=(0, 1, 0.5), re=(0.9, 0.4, 0.1), le=(-0.9, 0.4, 0.1), LH=(0.0, 0.1, 2.5), rf=(0.14, -0.24, 0.54), rfr=(-6, 58), lf=(-0.15, 0.10, 0.76), lfr=(6, 34))
+    lift = P(B, hip=(0, 0.02, 0.10), hrot=(2, 10, 0), chest=(2, 0, 0), head=(-4, -8, 0), two=1, gd=-0.32, slide=-0.40, RH=(0.24, 0.44, 1.52), RW=(0.10, 0.98, -0.20), RA=(-0.1, 0.5, -0.4), re=(0.9, -0.3, 0.1), le=(-0.9, -0.3, 0.1), LH=(-0.05, 0.3, 1.5), LA=(0.2, 0.5, -0.4), rf=(0.17, -0.18, 0.12), rfr=(-14, 48), lf=(-0.16, 0.06, 0.16), lfr=(9, 40))
     a2 = P(a1, hip=(0, 0.05, 0.68), hrot=(0, -14, 0), chest=(0, -16, 0), head=(0, 38, 0), slide=-0.72, RH=(0.06, 0.14, 2.42), RW=(0.0, 0.52, -0.85), rf=(0.14, -0.32, 0.60), rfr=(-6, 66), lf=(-0.15, 0.02, 0.86), lfr=(6, 44))
     dn = P(B, hip=(0, 0.16, -0.42), hrot=(0, 32, 0), chest=(0, 24, 0), head=(0, -34, 0), two=1, gd=-0.36, slide=-0.78, RH=(0.06, 0.54, 0.70), RW=(0.0, 0.26, -0.96), RA=(0, 1, 0.2), re=(0.9, -0.2, 0.3), le=(-0.9, -0.2, 0.3), LH=(0, 0.5, 1.0), rf=(0.21, -0.12, 0), rfr=(-26, 26), lf=(-0.19, 0.26, 0), lfr=(14, 0))
     d2 = P(dn, hip=(0, 0.17, -0.47), hrot=(0, 35, 0), chest=(0, 27, 0), head=(0, -30, 0), RH=(0.06, 0.55, 0.62), RW=(0.0, 0.26, -0.96))
     r3 = P(B, hip=(0, 0.08, -0.20), hrot=(8, 12, 0), chest=(4, 8, 0), head=(-12, -14, 0), two=0, slide=-0.40, RH=(0.27, 0.44, 0.98), RW=(0.30, 0.80, -0.45), LH=(-0.32, 0.26, 0.92), rf=(0.20, -0.12, 0), rfr=(-26, 4), lf=(-0.18, 0.22, 0))
     r4 = P(B, slide=-0.1, RH=(0.32, 0.28, 1.06), RW=(0.35, 0.80, 0.45))
-    g.clip("attack3", [K(0, base=B), K(0.42, "io", base=d1), K(0.64, "lin", base=A.merge(d1, hip=(0, -0.09, -0.44))), K(0.86, "out", base=a1), K(1.04, "out", base=a2), K(1.17, "in3", base=dn), K(1.25, "out", base=d2), K(1.46, "io", base=dn), K(1.74, "io", base=r3), K(1.90, "io", base=r4), K(2.06, "io", base=B)])
+    g.clip("attack3", [K(0, base=B), K(0.42, "io", base=d1), K(0.64, "lin", base=A.merge(d1, hip=(0, -0.09, -0.44))), K(0.74, "in", base=lift), K(0.88, "out", base=a1), K(1.04, "out", base=a2), K(1.17, "in3", base=dn), K(1.25, "out", base=d2), K(1.46, "io", base=dn), K(1.74, "io", base=r3), K(1.90, "io", base=r4), K(2.06, "io", base=B)])
 
     # ---- โดนตี / ตาย / ผุดจากเงา
     g.clip("hit", [K(0, base=B), K(0.07, "out", base=A.merge(B, hip=(-0.02, -0.09, -0.10), hrot=(2, -11, -4), chest=(-14, -15, 8), head=(-6, 16, -10), rh=(0.36, 0.05, -0.27), lh=(-0.44, 0.10, -0.24))), K(0.38, "io", base=B)])
@@ -1015,7 +1027,7 @@ def build(preview=None):
     A.clear_pose(rig.obj)
     M.save_blend(NAME)
     M.write_meta(NAME, dict(height=3.1, radius=0.75, eye=2.65, walkSpeed=round(0.84 * g.scale / (0.56 * 26 / 30), 2), attacks=dict(
-        attack1=dict(dur=1.63, hit=[0.88], shape="line", range=5.0, width=1.1),
+        attack1=dict(dur=1.63, hit=[0.91], shape="line", range=5.0, width=1.1),
         attack2=dict(dur=1.73, hit=[0.92], shape="arc", range=4.2, arc=200),
         attack3=dict(dur=2.07, hit=[1.17], shape="leap", range=6.0, radius=2.6, air=[0.66, 1.17]))))
     print(NAME, "tris", ob["tris"], "KB", M.export_glb(NAME, [rig.obj, ob]) // 1024)

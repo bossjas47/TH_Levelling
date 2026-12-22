@@ -218,7 +218,7 @@ def animate(rig):
     K, P = A.K, A.merge
     r = Naga(rig, ["hips", "spine", "chest"], {"FL": ("fleg1.L", "fleg2.L", "fleg3.L"), "FR": ("fleg1.R", "fleg2.R", "fleg3.R"), "BL": ("bleg1.L", "bleg2.L", "bleg3.L"), "BR": ("bleg1.R", "bleg2.R", "bleg3.R")},
              neck=["neck1", "neck2", "head"], jaw="jaw", tail=TAIL)
-    r.hang(TAIL, stiff=(1100, 420), hang=0, damp=(52, 27), drift=0.05, rad=0.05, limit=(9, 20))
+    r.hang(TAIL, stiff=(1100, 420), hang=0, damp=(52, 27), drift=0.05, rad=0.05, limit=(9, 20), firm=True)
     for i, sd in enumerate((".L", ".R")):
         r.hang([f"wa{k}{sd}" for k in (1, 2, 3)], stiff=(120, 70), hang=(6, 10), damp=(13, 9), drift=(0.25, 0.55), phase=0.9 * i, rad=0.02, limit=(34, 34), spill=(0.6 if sd == ".L" else -0.6, -0.8))
         r.hang([f"wb{k}{sd}" for k in (1, 2)], stiff=(120, 74), hang=(8, 12), damp=(13, 9), drift=(0.18, 0.4), phase=1.7 + 0.8 * i, rad=0.02, limit=(34, 34), spill=(0.8 if sd == ".L" else -0.8, -0.6))
@@ -247,7 +247,7 @@ def animate(rig):
         K(0, base=st, fk=frill(0)),
         K(0.36, "io", base=P(st, rrot=(-26, 0, 0), body=(0.04, 0.0, -0.18), brot=(-8, 0, -6), chest=(-30, 6, -6), neck=(-34, 4, 0), head=(-16, 6, 0), jaw=(10,), tail=(-90, 6)), fk=frill(-14)),
         K(0.68, "lin", base=P(st, rrot=(-34, 0, 0), body=(0.05, 0.0, -0.23), brot=(-10, 0, -8), chest=(-36, 7, -8), neck=(-42, 6, 0), head=(-20, 6, 0), jaw=(16,), tail=(-118, 10)), fk=frill(-20)),
-        K(0.80, "in", base=P(st, rrot=(96, 0, 4), body=(0, 0, 0.06), brot=(6, -4, 10), chest=(26, -4, 6), neck=(30, 0, 0), head=(14, 0, 0), jaw=(34,), tail=(-60, 2), **air), fk=frill(24)),
+        K(0.77, "in", base=P(st, rrot=(24, 0, 2), body=(0.02, 0, -0.02), brot=(-2, -2, 2), chest=(-6, 0, 0), neck=(-8, 2, 0), head=(-2, 2, 0), jaw=(28,), tail=(-92, 5), **{k: tuple(x * 0.6 for x in v) for k, v in air.items()}), fk=frill(10)),
         K(0.92, "lin", base=P(st, rrot=(240, 0, 6), body=(0, 0, 0.09), brot=(6, -5, 12), chest=(30, -4, 8), neck=(34, 0, 0), head=(16, 0, 0), jaw=(38,), tail=(-30, 0), **air), fk=frill(30)),
         K(1.03, "out", base=P(st, rrot=(352, 0, 0), body=(0, 0, -0.10), brot=(4, 3, -4), chest=(16, 3, -4), neck=(18, 4, 0), head=(8, 4, 0), jaw=(22,), tail=(30, 4)), fk=frill(16)),
         K(1.18, "out", base=P(st, rrot=(372, 0, 0), body=(0.03, 0, -0.15), brot=(6, 2, -5), chest=(20, 2, -4), neck=(16, 2, 0), head=(4, 6, 0), jaw=(12,), tail=(56, 8)), fk=frill(4)),
@@ -269,16 +269,18 @@ def animate(rig):
                    K(0.38, "io", base=st, fk=frill(0))])
     # ---- ตาย: ผงาดคอร้อง แล้วล้มตะแคง หางฟาดพื้นตามทีหลัง
     r.floor = 0.02
+    r.limp = lambda t: 1.0 if t < 0.55 else max(0.08, 1 - (t - 0.55) / 0.3)
+    r.gust = lambda t: (0, 0, -7.0 * min(1.0, max(0.0, (t - 0.55) / 0.3)))      # หนวดหมดแรง ตกลงกองกับพื้น
     r.clip("death", [K(0, base=st, fk=frill(0)), K(0.20, "out", base=P(st, body=(0, -0.12, 0.05), brot=(0, -14, 0), chest=(-8, -16, 0), neck=(-20, -56, 0), head=(-8, 6, 12), jaw=(50,), tail=(14, -12), FL=(0, 0.05, 0.16, 20)), fk=frill(38)),
                      K(0.44, "io", base=P(st, body=(-0.04, -0.06, -0.02), brot=(4, -8, -14), chest=(10, -6, -10), neck=(20, -36, 0), head=(12, 10, -14), jaw=(42,), tail=(-16, 0), FL=(0, 0.05, 0.08, 20)), fk=frill(26)),
-                     K(0.80, "in", base=P(st, root=(0.42, 0, 0), rrot=(6, 0, -84), body=(0.42, 0, 0.0), brot=(0, 0, 0), chest=(8, 0, 0), neck=(4, 22, 0), head=(4, 14, 0), jaw=(26,), tail=(10, -6),
-                              FL=(0.10, 0.16, 0.04, 30), FR=(0.02, 0.04, 0.0, 34), BL=(0.10, -0.12, 0.02, 34), BR=(0.0, -0.08, 0.0, 40)), fk=frill(-8)),
-                     K(0.90, "out", base=P(st, root=(0.42, 0, 0), rrot=(8, 0, -80), body=(0.42, 0, 0.03), chest=(8, 0, 0), neck=(-6, 14, 0), head=(-10, 6, 0), jaw=(30,), tail=(-4, -8),
-                              FL=(0.10, 0.18, 0.08, 34), FR=(0.02, 0.06, 0.04, 40), BL=(0.10, -0.14, 0.08, 40), BR=(0.0, -0.10, 0.04, 46)), fk=frill(4)),
-                     K(1.08, "in", base=P(st, root=(0.42, 0, 0), rrot=(9, 0, -86), body=(0.42, 0, 0.0), chest=(10, 0, 0), neck=(6, 26, 0), head=(4, 12, 0), jaw=(18,), tail=(-15, -14),
-                              FL=(0.12, 0.12, 0.0, 26), FR=(0.02, 0.0, 0.0, 30), BL=(0.12, -0.10, 0.0, 30), BR=(0.0, -0.06, 0.0, 34)), fk=frill(-12)),
-                     K(1.50, "out", base=P(st, root=(0.42, 0, 0), rrot=(9, 0, -86), body=(0.42, 0, 0.0), chest=(12, 0, 0), neck=(8, 30, 0), head=(6, 12, 0), jaw=(12,), tail=(-17, -18),
-                              FL=(0.12, 0.10, 0.0, 26), FR=(0.02, -0.02, 0.0, 30), BL=(0.12, -0.10, 0.0, 30), BR=(0.0, -0.06, 0.0, 34)), fk=frill(-16))])
+                     K(0.80, "in", base=P(st, root=(0.42, 0, 0.05), rrot=(6, 0, -84), body=(0.42, 0, 0.0), brot=(0, 0, 0), chest=(4, 0, 0), neck=(-4, 22, 0), head=(-6, 14, 0), jaw=(26,), tail=(34, -6),
+                              FL=(0.64, 0.20, 0.10, 30), FR=(0.02, 0.04, 0.0, 34), BL=(0.66, -0.14, 0.08, 34), BR=(0.0, -0.08, 0.0, 40)), fk=frill(-8)),
+                     K(0.90, "out", base=P(st, root=(0.42, 0, 0.05), rrot=(8, 0, -80), body=(0.42, 0, 0.03), chest=(8, 0, 0), neck=(-6, 14, 0), head=(-10, 6, 0), jaw=(30,), tail=(26, -8),
+                              FL=(0.68, 0.22, 0.14, 34), FR=(0.02, 0.06, 0.04, 40), BL=(0.70, -0.16, 0.12, 40), BR=(0.0, -0.10, 0.04, 46)), fk=frill(4)),
+                     K(1.08, "in", base=P(st, root=(0.42, 0, 0.05), rrot=(9, 0, -84), body=(0.42, 0, 0.0), chest=(2, 0, 0), neck=(-8, 26, 0), head=(-10, 12, 0), jaw=(18,), tail=(22, -14),
+                              FL=(0.64, 0.18, 0.06, 26), FR=(0.02, 0.0, 0.0, 30), BL=(0.66, -0.16, 0.04, 30), BR=(0.0, -0.06, 0.0, 34)), fk=frill(-12)),
+                     K(1.50, "out", base=P(st, root=(0.42, 0, 0.05), rrot=(9, 0, -84), body=(0.42, 0, 0.0), chest=(3, 0, 0), neck=(-7, 30, 0), head=(-9, 12, 0), jaw=(12,), tail=(22, -18),
+                              FL=(0.64, 0.16, 0.06, 26), FR=(0.02, -0.02, 0.0, 30), BL=(0.66, -0.16, 0.04, 30), BR=(0.0, -0.06, 0.0, 34)), fk=frill(-16))])
     # ---- เกิด: พุ่งหัวขึ้นจากผิวน้ำ ฟาดลำตัวลง สลัดน้ำ
     r.floor = None
     r.clip("spawn", [K(0, base=P(st, root=(0, -0.55, -2.35), rrot=(0, -52, 0), neck=(0, 6, 0), head=(0, 10, 0), jaw=(4,), tail=(0, -16)), fk=frill(-24)),

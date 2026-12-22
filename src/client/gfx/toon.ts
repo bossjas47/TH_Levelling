@@ -22,7 +22,15 @@ export const toonShared = {
   /** 0..1 ภาพทั้งจอกลายเป็นจอหนังใหญ่: ฉากเป็นผ้าย้อนแสง ตัวละครเป็นเงาฉลุ */
   uTheatre: { value: 0 },
   uRes: { value: new THREE.Vector2(1280, 720) },
+  /** แสงวาบจากสกิล 4 ดวง: ตำแหน่ง+รัศมี / สี */
+  uFlareP: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
+  uFlareC: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
 };
+export const FLARE = /* glsl */ `
+uniform vec4 uFlareP[4]; uniform vec3 uFlareC[4];
+vec3 flare( vec3 w ) { vec3 s = vec3( 0.0 );
+  for ( int i = 0; i < 4; i ++ ) { vec4 f = uFlareP[ i ]; if ( f.w > 0.01 ) { float a = 1.0 - length( w - f.xyz ) / f.w; if ( a > 0.0 ) { a *= a; s += uFlareC[ i ] * ( floor( a * 5.0 + 0.5 ) * 0.12 + a * 0.4 ); } } }
+  return s; }`;
 /** ผ้าจอหนังย้อนแสงไฟตะเกียง ใช้ร่วมกันทุกวัสดุ */
 export const CLOTH = /* glsl */ `
 uniform float uTheatre; uniform vec2 uRes;
@@ -72,6 +80,7 @@ uniform float uTime; uniform vec3 uRim; uniform sampler2D uPierce; uniform float
 varying vec3 vRest; varying vec3 vRestN;
 ${CLOTH}
 #ifndef OUTLINE
+  ${FLARE}
   varying vec3 vW; uniform sampler2D uPool; uniform vec4 uPoolBox; uniform float uPoolGain;
   /** แสงไฟใกล้ตัว: ตัดเป็นชั้นแบบอนิเมะ จางลงตามความสูง */
   vec3 poolAt( vec3 w ) {
@@ -145,7 +154,7 @@ const FRAG_OUT = /* glsl */ `
     outgoingLight = mix( outgoingLight, diffuseColor.rgb * 1.15, uUnlit );
     rim = 0.0;
   #endif
-  vec3 pool = poolAt( vW );
+  vec3 pool = poolAt( vW ) + flare( vW );
   outgoingLight += diffuseColor.rgb * pool * ( 0.72 + 0.28 * upN );
   #ifdef STATIC
     rim *= 0.25;

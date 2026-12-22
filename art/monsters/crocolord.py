@@ -860,19 +860,14 @@ def make(rig):
 
 
 def build():
-    import time
-    t0 = time.time()
     M.reset()
     rig = M.Rig(BONES)
     rig.build()
     m = build_mesh()
-    print("mesh", round(time.time() - t0, 1))
     ob = m.build(rig)
-    print("bind", round(time.time() - t0, 1))
     g = make(rig)
     animate(g)
     A.clear_pose(rig.obj)
-    print("anim", round(time.time() - t0, 1))
     M.save_blend(NAME)
     M.write_meta(NAME, dict(height=7.8, radius=1.9, eye=6.2, length=9.6, boss=True, walkSpeed=round(0.60 * g.scale / (0.62 * 1.40), 2), attacks=dict(
         moonblade=dict(dur=2.27, hit=[1.09], shape="arc", range=6.2, arc=210),

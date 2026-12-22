@@ -1,4 +1,5 @@
 """พรานลม — นักธนูป่าลึก  ผ้าคลุมไหล่สั้นมีฮู้ดพาดหลัง เกราะอกหนังข้างเดียว ทูนิกยาวผ่าข้าง กระบอกลูกธนูสะโพกขวา คันธนูเขาสลัก"""
+import functools
 import math
 import os
 import sys
@@ -9,7 +10,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig import A, BONES, HU, P, S, T, belt, body, boots, on_limb, pelvis, ring, sleeve, sole, trouser, tw  # noqa: E402
 import kit  # noqa: E402
 
-KK = A.K
 F = np.float32
 PAL = {9: "#35333a", 10: "#7a5236", 11: "#3d2a23", 12: "#b8a582", 16: "#c49a5e", 17: "#e8dfcc", 18: "#594838", 20: "#8f98a6", 21: "#c99a45", 22: "#1f1a20", 23: "#e6d2a2"}
 CZ, SP, HP = P["chest"][2], P["spine"][2], P["hips"][2]
@@ -395,6 +395,7 @@ def arrow(m):
 SC = P["neck"][2] / 1.42                                                                     # สเกลของตัวแก้ท่า
 MID = (P["upperarm.L"] + P["upperarm.R"]) / 2
 CHAINS = (("coat1", "coat2"), ("scarf1", "scarf2"), ("hair1", "hair2"))
+SWING = {"coat1": 62, "coat2": 46, "scarf1": 55, "scarf2": 50, "hair1": 70, "hair2": 60}     # มุมสะบัดมากสุดจากแนวพัก (องศา) กันผ้าตลบคลุมตัว
 W3 = ("LH", "RH")                                                                            # ช่องพิกัดโลก (ขวา หน้า บน เมตร) แปลงเป็นพิกัดอกให้อัตโนมัติ
 D3 = ("LW", "LA", "RW", "RA", "LE", "RE")
 rfu = A._rfu
@@ -435,6 +436,9 @@ def local(c, d):
     for k in D3:
         if k in d:
             c[k.lower()] = tuple(rfu(D.T @ rfu(d[k])))
+    for k in ("LK", "RK"):                                                                   # ทิศเข่าในพิกัดโลก
+        if k in d:
+            c[k.lower()] = tuple(rfu(A.ypr(*c["hrot"]).T @ rfu(d[k])))
     return c
 
 
@@ -445,8 +449,9 @@ def foot(sd, r, f, yaw=0.0, pitch=0.0, up=0.0):
     return {sd + "f": (r, f, z / SC + up), sd + "fr": (yaw, pitch)}
 
 
-def lag(h, frames, loop, stiff=(1.0, 1.0, 1.0)):
-    """ชายผ้า ฮู้ด และผม เหวี่ยงตามแรงจริง (ลูกตุ้มสปริง) แล้วบันทึกเป็น fk  ชายเสื้อไม่ทะลุขาหลัง"""
+def lag(h, frames, loop, stiff=(1.0, 1.0, 1.0), wind=None):
+    """ชายผ้า ฮู้ด และผม เหวี่ยงตามแรงจริง (ลูกตุ้มสปริง) แล้วบันทึกเป็น fk  ชายเสื้อไม่ทะลุขาหลัง
+    wind(วินาที) -> แรงลม (ขวา หน้า บน) ใช้ตอนรวมพลัง"""
     rg = h.rig
     pose = [world(h, c, fk) for c, fk in frames]
     n = len(frames)
@@ -460,6 +465,7 @@ def lag(h, frames, loop, stiff=(1.0, 1.0, 1.0)):
         prev = None
         for si, f in enumerate(seq):
             D, X = pose[f]
+            blow = rfu(wind(f / A.FPS)) if wind else np.zeros(3)
             for u in range(sub):
                 w = (u + 1) / sub
                 Dp0, Xp0 = (D[par], X[par]) if prev is None else prev
@@ -472,9 +478,9 @@ def lag(h, frames, loop, stiff=(1.0, 1.0, 1.0)):
                     L = float(np.linalg.norm(r0))
                     rest = hd + Dq @ r0
                     p, v = st.get(b, (rest.copy(), np.zeros(3)))
-                    v = v + ((rest - p) * ks + np.array([0, 0, -g]) - v * cd) * dt
+                    v = v + ((rest - p) * ks + np.array([0, 0, -g]) + blow - v * cd) * dt
                     p = p + v * dt
-                    if b1 == "coat1":                                                        # ดันชายเสื้อให้พ้นขา
+                    if b1 == "coat1" and D["hips"][2, 2] > 0.45:                             # ดันชายเสื้อให้พ้นขา
                         bk = D["hips"] @ np.array([0, 1.0, 0])
                         bk = S.norm(np.array([bk[0], bk[1], 0]) + 1e-6)
                         need = -9.0
@@ -489,7 +495,12 @@ def lag(h, frames, loop, stiff=(1.0, 1.0, 1.0)):
                         if dlt > 0:
                             p = p + bk * min(dlt, 0.30)
                             v = v + bk * min(dlt, 0.30) * 4
-                    p = hd + S.norm(p - hd).astype(float) * L
+                    d0, d1 = A._n(Dq @ r0), A._n(p - hd)
+                    an, mx = math.acos(max(-1.0, min(1.0, float(d0 @ d1)))), math.radians(SWING[b])
+                    if an > mx:
+                        d1 = A._n(d0 * math.sin(an - mx) + d1 * math.sin(mx)) if an < 3.0 else d0
+                        v = v * 0.6
+                    p = hd + d1 * L
                     p[2] = max(p[2], 0.06)
                     st[b] = (p, v)
                     E = A._align(A._n(Dq @ r0), A._n(p - hd)) @ Dq
@@ -508,8 +519,9 @@ def lag(h, frames, loop, stiff=(1.0, 1.0, 1.0)):
 
 
 # ---------------------------------------------------------------- ท่า: ยิงธนู
-EX = dict(aw=0.0, hw=0.0, ay=0.0, ap=0.0, cant=14.0, q=0.0, ar=0.0, ox=0.075, reach=0.452)
-"""ช่องเสริม  aw แขนคันธนูเข้าแนวเล็ง 0..1 · ay ap มุมเล็ง (ซ้าย+ เงย+) · cant เอียงคันไปขวา · hw มือขวาอยู่บนสาย 0..1 · q น้าวกี่ส่วน (1 = สุดที่ข้างคอ) · ar ลูกธนูยืด 0..1"""
+EX = dict(aw=0.0, hw=0.0, ay=0.0, ap=0.0, cant=24.0, q=0.0, ar=0.0, ox=0.075, reach=0.452, air=0.0, lg=(-0.10, 0.1, -0.70), rg=(0.10, 0.0, -0.70), lgp=30.0, rgp=30.0)
+"""ช่องเสริม  air 0..1 = ขาลอยตามสะโพก (lg rg = ข้อเท้าเทียบสะโพกในกรอบสะโพก  lgp rgp = จิกเท้า)
+ aw แขนคันธนูเข้าแนวเล็ง 0..1 · ay ap มุมเล็ง (ซ้าย+ เงย+) · cant เอียงคันไปขวา · hw มือขวาอยู่บนสาย 0..1 · q น้าวกี่ส่วน (1 = สุดที่ข้างคอ) · ar ลูกธนูยืด 0..1"""
 
 
 def shoot(h, c, fk, ring_=0.0):
@@ -559,16 +571,57 @@ def shoot(h, c, fk, ring_=0.0):
     return c, fk
 
 
-def finish(h, name, frames, loop, stiff=(1, 1, 1)):
-    """เติมแนวยิง สายสั่นหลังปล่อย ผ้าพลิ้ว แล้วบันทึกคลิป"""
+def aloft(c):
+    """ขาลอย: คิดตำแหน่งเท้าจากสะโพก (ตีลังกา กระโดด)"""
+    w = float(c["air"])
+    if w < 1e-3:
+        return c
+    c = dict(c)
+    D, X = A.ypr(*c["hrot"]), P["hips"] + rfu(c["hip"]) * SC
+    for sd in "lr":
+        q = rfu(X + D @ rfu(c[sd + "g"])) / SC
+        pt = (float(c["hrot"][1]) + float(c[sd + "gp"]) + 180) % 360 - 180
+        c[sd + "f"] = np.asarray(c[sd + "f"], float) * (1 - w) + q * w
+        c[sd + "fr"] = np.asarray(c[sd + "fr"], float) * (1 - w) + np.array([float(c["hrot"][0]) * 0.5, pt]) * w
+    return c
+
+
+def bowline(h, frames):
+    """แนวยิงทุกเฟรม + สายสั่นหลังปล่อย"""
     out, k = [], 99
     for c, fk in frames:
         k = 0 if float(c["hw"]) > 0.999 else k + 1
         out.append(shoot(h, c, fk, (0, -0.034, 0.022, -0.014, 0.008, -0.004)[k] if k < 6 else 0.0))
-    h.bake(name, lag(h, out, loop, stiff))
+    return out
 
 
-def act(h, name, keys, loop=False, stiff=(1, 1, 1), over=None):
+def finish(h, name, frames, loop, stiff=(1, 1, 1), wind=None, post=None):
+    """ขาลอย -> post(h, เฟรม) ของแต่ละอาชีพ -> ผ้าพลิ้ว -> บันทึกคลิป"""
+    fr = [(aloft(c), fk) for c, fk in frames]
+    h.bake(name, lag(h, post(h, fr) if post else fr, loop, stiff, wind))
+
+
+def steps(ks, i, x, c):
+    """ช่วงที่ย้ายเท้าสองข้างระหว่างคีย์: ก้าวทีละข้างและยกเท้า ไม่ลากพื้น"""
+    a, b = ks[i][2], ks[i + 1][2]
+    if (ks[i + 1][0] - ks[i][0]) * A.FPS < 3.5 or a["air"] or b["air"]:
+        return c
+    d = {s: float(np.linalg.norm(np.asarray(a[s + "f"], float)[:2] - np.asarray(b[s + "f"], float)[:2])) for s in "lr"}
+    order = sorted("lr", key=lambda s: -d[s])
+    c = dict(c)
+    for n, s in enumerate(order):
+        if d[s] < 0.045:
+            continue
+        lo, hi = ((0.0, 0.64), (0.36, 1.0))[n] if d[order[1]] >= 0.045 else (0.10, 0.90)
+        w = float(np.clip((x - lo) / (hi - lo), 0, 1))
+        e = w * w * (3 - 2 * w)
+        f, r = (np.asarray(a[s + k], float) * (1 - e) + np.asarray(b[s + k], float) * e for k in ("f", "fr"))
+        up = math.sin(math.pi * w) * min(0.11, 0.02 + 0.26 * d[s])
+        c[s + "f"], c[s + "fr"] = f + (0, 0, up), r + (0, up * 160)
+    return c
+
+
+def act(h, name, keys, loop=False, stiff=(1, 1, 1), over=None, wind=None, post=None):
     """คลิปจากคีย์เฟรม A.K  ใช้ช่องพิกัดโลก (LH RH LW ...) และช่องยิงธนู (EX) ได้  over(วินาที, ท่า) = แต่งทับรายเฟรม  คืนท่าทุกคีย์ไว้ต่อคอมโบ"""
     ks, cur, cfk = [], {**A.DEFAULT, **EX}, {}
     for t, e, d, fk in keys:
@@ -579,14 +632,19 @@ def act(h, name, keys, loop=False, stiff=(1, 1, 1), over=None):
     if loop:
         ks[-1] = (ks[-1][0], ks[-1][1], ks[0][2], ks[0][3])
     nf = max(1, round(ks[-1][0] * A.FPS))
-    fr = [h._sample(ks, ks[-1][0] * f / nf) for f in range(nf + 1)]
-    if over:
-        fr = [(over(ks[-1][0] * f / nf, dict(c)), fk) for f, (c, fk) in enumerate(fr)]
-    finish(h, name, fr, loop, stiff)
+    fr, i = [], 0
+    for f in range(nf + 1):
+        t = ks[-1][0] * f / nf
+        c, fk = h._sample(ks, t)
+        while i < len(ks) - 2 and t > ks[i + 1][0] + 1e-9:
+            i += 1
+        c = steps(ks, i, min(1.0, (t - ks[i][0]) / (ks[i + 1][0] - ks[i][0])), c)
+        fr.append((over(t, dict(c)) if over else c, fk))
+    finish(h, name, fr, loop, stiff, wind, post)
     return [k[2] for k in ks]
 
 
-def flow(h, name, dur, fn, loop=False, stiff=(1, 1, 1)):
+def flow(h, name, dur, fn, loop=False, stiff=(1, 1, 1), wind=None, post=None):
     """คลิปจากฟังก์ชัน fn(p 0..1) -> ท่า (เติม fk ได้)"""
     nf = max(1, round(dur * A.FPS))
     fr = []
@@ -594,7 +652,7 @@ def flow(h, name, dur, fn, loop=False, stiff=(1, 1, 1)):
         d = {**A.DEFAULT, **EX, **fn(0.0 if loop and f == nf else f / nf)}
         fk = d.pop("fk", {})
         fr.append((local({k: v for k, v in d.items() if not k.isupper()}, d), fk))
-    finish(h, name, fr, loop, stiff)
+    finish(h, name, fr, loop, stiff, wind, post)
 
 
 # ---------------------------------------------------------------- ท่า
@@ -622,6 +680,8 @@ class Tap:
 
 
 def clips(h):
+    shot, glide = (functools.partial(f, post=bowline) for f in (act, flow))
+
     def idle(p):
         s, c = math.sin(2 * math.pi * p), math.cos(2 * math.pi * p)
         d = dict(G0)
@@ -632,23 +692,23 @@ def clips(h):
             v = G0[k]
             d[k] = (v[0], v[1], v[2] + a * math.sin(2 * math.pi * p - 0.8))
         return d
-    flow(h, "cidle", 1.7, idle, True)
+    glide(h, "cidle", 1.7, idle, True)
     # วิ่ง: หิ้วคันธนูแนบข้างซ้าย ปลายบนชี้หลัง แขนขวาแกว่ง
     tap = Tap()
     HU.stride(tap, "crun", 0.56, A.merge(G0, hrot=(0, 6, 0), chest=(0, 6, 0), lh=(-0.31, -0.04, -0.40), lw=(-0.20, -0.80, 0.52), la=(-0.25, -0.45, -0.85), le=(-0.6, -0.8, 0.1), rw=None, ra=None),
               step=0.50, lift=0.34, lean=24, bounce=0.045, sink=0.11, twist=15, armswing=0.27, hold=("lh",))
-    flow(h, "crun", 0.56, tap.fn, True, stiff=(1.6, 1.3, 1.3))
+    glide(h, "crun", 0.56, tap.fn, True, stiff=(1.6, 1.3, 1.3))
 
     # a1 ยืนตรงยิงเร็ว
-    k = act(h, "a1", [at(0, base=G0),
+    k = shot(h, "a1", [at(0, base=G0),
                       at(2, "out", hip=(0, -0.03, -0.10), hrot=(-48, 3, 0), chest=(-24, -2, 0), head=(70, -2, 0), **NOCKED),
                       at(5, "out", hip=(0, -0.07, -0.115), hrot=(-56, 1, 0), chest=(-34, -5, 0), head=(88, 0, 0), q=1.0),
                       at(6, hip=(0, 0.02, -0.115), hrot=(-50, 4, 0), chest=(-44, -4, 0), head=(92, -2, 0), RH=(0.10, -0.52, 1.44), **LOOSE),
-                      at(10, "out", hip=(0, 0.03, -0.12), chest=(-48, -4, 0), head=(96, -2, 0), RH=(0.16, -0.56, 1.36), ap=4.0, cant=20.0),
+                      at(10, "out", hip=(0, 0.03, -0.12), chest=(-48, -4, 0), head=(96, -2, 0), RH=(0.16, -0.56, 1.36), ap=4.0, cant=30.0),
                       at(16, "io", base=G0)])
     # a2 ก้าวถลำต่ำ เอียงคันยิง
     lunge = {**foot("l", -0.13, 0.46, -14), **foot("r", 0.17, -0.34, -40, 22)}
-    k = act(h, "a2", [at(0, base=k[4]),
+    k = shot(h, "a2", [at(0, base=k[4]),
                       at(2, "out", hip=(0, 0.06, -0.17), hrot=(-46, 8, 0), chest=(-26, 0, 0), head=(70, -6, 0), cant=48.0, **{**foot("l", -0.13, 0.42, -14, up=0.03), **foot("r", 0.17, -0.30, -40, 14)}, **NOCKED),
                       at(5, "out", hip=(0, 0.12, -0.27), hrot=(-54, 8, 4), chest=(-32, 0, 8), head=(84, -6, -8), q=1.0, cant=62.0, **lunge),
                       at(6, hip=(0, 0.17, -0.28), hrot=(-46, 12, 4), chest=(-42, 2, 6), head=(86, -10, -6), RH=(0.18, -0.38, 1.36), **LOOSE),
@@ -656,7 +716,7 @@ def clips(h):
                       at(16, "io", base=G0)])
     # a3 สลับเท้าถ่างกว้าง เอนตัวหลบแล้วยิงสวน
     wide = {**foot("l", -0.10, 0.50, -4, -14), **foot("r", 0.20, -0.26, -52)}
-    k = act(h, "a3", [at(0, base=k[4]),
+    k = shot(h, "a3", [at(0, base=k[4]),
                       at(2, "out", hip=(0.0, 0.04, -0.10), hrot=(-40, 4, 0), chest=(-18, 4, 0), head=(56, -6, 0), cant=20.0, **{**foot("l", -0.12, 0.30, -10, up=0.10), **foot("r", 0.16, -0.18, -40, 20, 0.05)}, **NOCKED),
                       at(5, "out", hip=(0.03, -0.17, -0.36), hrot=(-62, -10, -8), chest=(-28, -6, -8), head=(86, 10, 12), q=1.0, cant=-16.0, ap=5.0, **wide),
                       at(6, hip=(0.03, -0.19, -0.37), hrot=(-56, -12, -8), chest=(-40, -10, -8), head=(92, 10, 14), RH=(0.12, -0.66, 1.16), **LOOSE),
@@ -676,9 +736,9 @@ def clips(h):
         return fn
     # a4 ยกคันสูง น้าวสุด แล้วยิงหนักจนตัวเด้งถอย
     stay = {**foot("l", -0.13, 0.36, -12), **foot("r", 0.17, -0.32, -50)}
-    act(h, "a4", [at(0, base=k[4]),
+    shot(h, "a4", [at(0, base=k[4]),
                   at(3, "out", hip=(0, 0.0, -0.08), hrot=(-40, 2, 0), chest=(-20, -8, 0), head=(58, 0, 0), ap=38.0, cant=8.0, **{**foot("l", -0.13, 0.32, -12, up=0.02), **foot("r", 0.17, -0.26, -46)}, **NOCKED),
-                  at(8, "out", hip=(0, -0.10, -0.22), hrot=(-62, 0, 0), chest=(-36, -4, 0), head=(96, 0, 0), ap=0.0, cant=10.0, q=1.0, **stay),
+                  at(8, "out", hip=(0, -0.10, -0.22), hrot=(-62, 0, 0), chest=(-36, -4, 0), head=(96, 0, 0), ap=0.0, cant=20.0, q=1.0, **stay),
                   at(12, hip=(0, -0.13, -0.25), hrot=(-66, -1, 0), chest=(-38, -6, 0), head=(102, 0, 0), q=1.07),
                   at(13, hip=(0, -0.12, -0.20), hrot=(-50, -4, 0), chest=(-46, -12, 0), head=(94, 6, 0), ap=6.0, cant=22.0, RH=(0.12, -0.64, 1.46), **{**foot("l", -0.13, 0.34, -12, -8, 0.02), **foot("r", 0.17, -0.34, -50, 6)}, **LOOSE),
                   at(15, "out", hip=(0, -0.14, -0.13), hrot=(-44, -9, 0), chest=(-46, -14, 0), head=(88, 12, 0), ap=16.0, cant=30.0, RH=(0.20, -0.68, 1.34), **{**foot("l", -0.13, 0.32, -12, 14, 0.07), **foot("r", 0.17, -0.36, -50, 20, 0.05)}),
@@ -686,7 +746,7 @@ def clips(h):
                   at(23, "io", base=G0)], over=strain(8, 13, 1.0))
     # s1 ศรสามลม: คันนอน บิดตัวกวาดจากขวาไปซ้าย ปล่อยหลายดอกตอนผ่านหน้า
     low = {**foot("l", -0.17, 0.30, 4), **foot("r", 0.20, -0.26, -40)}
-    act(h, "s1", [at(0, base=G0),
+    shot(h, "s1", [at(0, base=G0),
                   at(3, "out", hip=(0.02, -0.02, -0.16), hrot=(-62, 8, 0), chest=(-34, 4, 0), head=(76, -8, 0), ay=-34.0, cant=70.0, **low, **NOCKED),
                   at(8, "out", hip=(0.06, -0.06, -0.27), hrot=(-84, 8, 0), chest=(-46, 0, 0), head=(98, -8, 0), ay=-52.0, cant=82.0, q=1.0),
                   at(10, "in", hip=(0.02, 0.00, -0.27), hrot=(-52, 10, 0), chest=(-38, 0, 0), head=(88, -10, 0), ay=0.0),
@@ -695,18 +755,62 @@ def clips(h):
                   at(17, "out", hrot=(14, 9, 0), chest=(-10, 0, 0), head=(6, -9, 0), ay=62.0, RH=(0.52, -0.10, 1.02)),
                   at(26, "io", base=G0)])
     # s2 ฝนศร: ย่อแล้วแอ่นอกแหงนยิงขึ้นฟ้า
-    act(h, "s2", [at(0, base=G0),
+    shot(h, "s2", [at(0, base=G0),
                   at(4, "out", hip=(0, 0.0, -0.20), hrot=(-46, 12, 0), chest=(-24, 8, 0), head=(66, -14, 0), ap=20.0, **{**foot("l", -0.14, 0.28, -10), **foot("r", 0.17, -0.26, -46)}, **NOCKED),
                   at(10, "out", hip=(0, -0.02, -0.12), hrot=(-58, -12, 0), chest=(-32, -14, 0), head=(80, -18, 0), ap=64.0, cant=8.0, q=1.0),
                   at(13, hip=(0, -0.03, -0.14), hrot=(-60, -14, 0), chest=(-34, -16, 0), head=(84, -20, 0), ap=67.0, q=1.05),
                   at(14, hip=(0, -0.02, -0.20), hrot=(-52, -8, 0), chest=(-42, -14, 0), head=(84, -24, 0), RH=(0.18, -0.52, 1.02), **LOOSE),
                   at(19, "out", hip=(0, -0.02, -0.21), chest=(-46, -14, 0), head=(88, -26, 0), ap=72.0, RH=(0.24, -0.52, 0.92)),
                   at(28, "io", base=G0)], over=strain(9, 14, 0.7))
+    # s3 ถอยยิง: ถีบตัวตีลังกาหลัง ลอยค้างยิงสวน แล้วร่อนลงย่อต่ำ
+    shot(h, "s3", [at(0, base=G0),
+                  at(2, "out", hip=(0, 0.05, -0.30), hrot=(-14, 26, 0), chest=(-4, 18, 0), head=(12, -28, 0), **foot("l", -0.12, 0.17, -6, 14), **foot("r", 0.14, -0.06, -20, 26),
+                     LH=(-0.44, -0.18, 0.80), LW=(-0.25, -0.62, 0.75), LA=(-0.60, 0.10, -0.80), RH=(0.36, -0.34, 0.74), RW=(0.1, -0.6, 0.8), RA=(0.3, -0.5, -0.8)),
+                  at(4, "in", hip=(0, -0.10, 0.09), hrot=(-6, -42, 0), chest=(0, -26, 0), head=(4, -20, 0), **foot("l", -0.11, 0.20, -6, 48), **foot("r", 0.13, 0.10, -12, 52),
+                     LH=(-0.40, 0.05, 1.86), LW=(-0.50, -0.55, 0.65), LA=(-0.30, 0.40, 0.85), RH=(0.36, -0.10, 1.90), RW=(0.2, -0.9, 0.3), RA=(0.1, 0.3, 0.9)),
+                  at(6, hip=(0, -0.12, 0.40), hrot=(-4, -112, 0), chest=(0, -20, 0), head=(0, -14, 0), air=1.0, lg=(-0.09, 0.26, -0.66), rg=(0.11, 0.02, -0.76), lgp=50.0, rgp=56.0),
+                  at(9, hip=(0, -0.10, 0.66), hrot=(-10, -218, 0), chest=(-6, 8, 0), head=(10, 6, 0), lg=(-0.11, 0.30, -0.50), rg=(0.12, 0.20, -0.58), aw=0.5, hw=0.0, ar=0.0, ap=-10.0, cant=20.0),
+                  at(12, hip=(0, -0.06, 0.66), hrot=(-42, -306, 0), chest=(-24, -4, 0), head=(62, -34, 0), lg=(-0.12, 0.26, -0.56), rg=(0.14, -0.30, -0.60), q=0.55, ap=-10.0, aw=1.0, hw=1.0, ar=1.0),
+                  at(14, "out", hip=(0, -0.04, 0.60), hrot=(-54, -330, 0), chest=(-32, -8, 0), head=(82, -14, 0), lg=(-0.13, 0.30, -0.54), rg=(0.15, -0.36, -0.58), q=1.03, ap=-9.0, cant=26.0),
+                  at(15, hip=(0, -0.05, 0.55), hrot=(-48, -334, 0), chest=(-42, -12, 0), head=(84, -10, 0), RH=(0.16, -0.66, 1.98), **LOOSE),
+                  at(17, hip=(0, -0.06, 0.26), hrot=(-46, -342, 0), chest=(-44, -12, 0), head=(84, -8, 0), ap=-3.0, lg=(-0.14, 0.34, -0.62), rg=(0.17, -0.34, -0.64), lgp=4.0, rgp=30.0, RH=(0.24, -0.70, 1.66)),
+                  at(19, "in", hip=(0, -0.10, -0.38), hrot=(-44, -346, 0), chest=(-38, 4, 0), head=(78, -16, 0), air=0.0, **foot("l", -0.15, 0.40, -8), **foot("r", 0.20, -0.40, -48, 12), ap=6.0, cant=40.0, RH=(0.36, -0.62, 1.02)),
+                  at(22, "out", hip=(0, -0.12, -0.43), hrot=(-44, -342, 0), chest=(-36, 6, 0), head=(76, -20, 0), RH=(0.40, -0.58, 0.90), ap=10.0),
+                  at(31, "io", base={**G0, "hrot": (G0["hrot"][0], G0["hrot"][1] - 360, 0)})])
+    # s4 หมายหัว: ลูบคันธนูปลุกแสง แล้วสะบัดนิ้วชี้เป้า คันธนูกางไปหลัง
+    shot(h, "s4", [at(0, base=G0),
+                  at(4, "out", hip=(0, -0.02, -0.13), hrot=(-40, 4, 0), chest=(-14, 2, 0), head=(42, 4, 0), LH=(-0.26, 0.34, 1.20), LW=(-0.10, 0.10, 0.99), LA=(-0.45, 0.88, 0.0), LE=(-0.7, -0.3, -0.7),
+                     RH=(-0.10, 0.31, 1.18), RW=(-0.55, 0.75, 0.35), RA=(-0.6, 0.1, 0.8), RE=(0.6, -0.3, -0.7)),
+                  at(7, "io", RH=(-0.15, 0.30, 1.50), hip=(0, -0.05, -0.16), hrot=(-46, 2, 0), chest=(-18, -2, 0), head=(54, 2, 0)),
+                  at(9, "out3", hip=(0.01, 0.10, -0.17), hrot=(4, 9, 0), chest=(30, 3, 0), head=(-34, -8, 0), RH=(0.05, 0.74, 1.40), RW=(0.86, 0.10, 0.50), RA=(0.05, 0.99, 0.05), RE=(0.8, -0.2, -0.6),
+                     LH=(-0.62, -0.10, 1.26), LW=(-0.50, -0.42, 0.75), LA=(-0.80, 0.10, -0.55), LE=(-0.4, -0.7, -0.5), **foot("r", 0.15, -0.215, -14, 28)),
+                  at(16, "out", hip=(0.01, 0.12, -0.18), chest=(33, 3, 0), head=(-37, -8, 0), RH=(0.05, 0.76, 1.42)),
+                  at(23, "io", base=G0)])
+    # ult ศรเหยี่ยวเงา: คุกเข่า น้าวค้าง 1 วินาที ผ้าปลิวเพราะแรงรวม แล้วปล่อยศรยักษ์
+    kneel = {**foot("l", -0.13, 0.36, -12), **foot("r", 0.16, -0.46, -44, 58)}
+    shot(h, "ult", [at(0, base=G0),
+                   at(5, "out", hip=(0, 0.02, -0.24), hrot=(-42, 6, 0), chest=(-20, -4, 0), head=(60, -4, 0), ap=46.0, cant=10.0, **{**foot("l", -0.13, 0.34, -12, 0, 0.03), **foot("r", 0.16, -0.36, -44, 40)}, **NOCKED),
+                   at(11, "out", hip=(0, -0.05, -0.450), hrot=(-58, 2, 0), chest=(-30, -4, 0), head=(88, -2, 0), ap=3.0, q=0.86, RK=(0.15, 0.45, -0.88), **kneel),
+                   at(15, "io", q=0.98, ap=0.0, cant=22.0),
+                   at(40, "io", hip=(0, -0.08, -0.455), hrot=(-62, 0, 0), chest=(-32, -8, 0), head=(94, 2, 0), q=1.08),
+                   at(44, "in", hip=(0, -0.10, -0.460), hrot=(-64, -2, 0), chest=(-33, -9, 0), head=(97, 3, 0), q=1.14),
+                   at(45, hip=(0, -0.04, -0.445), hrot=(-46, 0, 0), chest=(-46, -8, 0), head=(90, 0, 0), ap=4.0, cant=26.0, RH=(0.10, -0.74, 1.16), **LOOSE),
+                   at(48, "out", hip=(0, -0.15, -0.445), hrot=(-44, -14, 0), chest=(-48, -14, 0), head=(88, 14, 0), ap=24.0, cant=34.0, RH=(0.20, -0.80, 1.00), **foot("l", -0.13, 0.36, -12, -16)),
+                   at(55, "io", hip=(0, -0.09, -0.445), hrot=(-46, 0, 0), chest=(-46, -4, 0), head=(88, 0, 0), ap=16.0, cant=28.0, RH=(0.26, -0.74, 0.92), **foot("l", -0.13, 0.36, -12)),
+                   at(67, "io", base=G0)], over=strain(15, 45, 1.3),
+        wind=lambda t: (3.0 * math.sin(t * 21), -11.0 * (0.7 + 0.3 * math.sin(t * 17)), 16.0 + 6.0 * math.sin(t * 27)) if 0.4 < t < 1.5 else (0, -26.0, 8.0) if 1.5 <= t < 1.75 else (0, 0, 0))
     print("string err", round(getattr(h, "err", 0), 4))
-    for n in ("s3", "s4", "ult"):
-        act(h, n, [KK(0, base=G0), KK(0.4, base=G0)])
 
 
-META = {"trail": {}, "act": {n: dict(hits=[0.1]) for n in ("a1", "a2", "a3", "a4", "s1", "s2", "s3", "s4", "ult")}}
+META = {"trail": {}, "act": {
+    "a1": dict(hits=[0.18], cancel=0.33),
+    "a2": dict(hits=[0.18], move=[0.45, 0.0, 0.15], cancel=0.33),
+    "a3": dict(hits=[0.18], move=[-0.5, 0.02, 0.16], cancel=0.34),
+    "a4": dict(hits=[0.41], move=[-0.9, 0.42, 0.56], cancel=0.60),
+    "s1": dict(hits=[0.345], cancel=0.56),
+    "s2": dict(hits=[0.445], cancel=0.62),
+    "s3": dict(hits=[0.48], move=[-5.0, 0.10, 0.63], cancel=0.76),
+    "s4": dict(hits=[0.29], cancel=0.52),
+    "ult": dict(hits=[1.48], cancel=1.85)}}
 if __name__ == "__main__":
     kit.build("ranger", PAL, outfit, weapons, clips, META)

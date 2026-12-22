@@ -57,12 +57,12 @@ def deg(a):
 
 
 def wrap(sc, rows, th, grow, **kw):
-    """ผ้าแนบลำตัวตามผิวจริงของทรงร่าง  rows = [(สูง z หรือ z(มุม), เงย°)]  th = มุมต่อแถว (0 ซ้าย 90 หลัง 270 หน้า)"""
+    """ผ้าแนบลำตัวตามผิวจริงของทรงร่าง  rows = [(สูง z หรือ z(มุม), เงย° หรือ เงย(มุม))]  th = มุมต่อแถว (0 ซ้าย 90 หลัง 270 หน้า)"""
     G = []
     for i, (z, el) in enumerate(rows):
         t = np.asarray(th[i] if isinstance(th, list) else th, float)
         c, s = deg(t)
-        ce, se = deg(el)
+        ce, se = deg(el(t) if callable(el) else el)
         zz = z(t) if callable(z) else np.full(len(t), z)
         G.append(cast(sc, np.stack([t * 0, t * 0 + 0.004, zz], -1), np.stack([c * ce, s * ce, t * 0 + se], -1), grow[i]))
     G = np.stack(G)
@@ -473,6 +473,9 @@ class Fighter(A.Humanoid):
                     e["@" + b1], e["@" + b2] = unypr(D.T @ D1), unypr(D1.T @ D2)
         if loop:
             fr[-1] = fr[0]
+        return self.write(name, fr)
+
+    def write(self, name, fr):
         return super().bake(name, fr)
 
 
