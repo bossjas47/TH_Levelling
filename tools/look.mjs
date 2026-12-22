@@ -41,6 +41,6 @@ await p.goto(`http://127.0.0.1:${srv.address().port}/viewer.html?${qs}`);
 await p.waitForFunction('window.__ready||window.__error', null, { timeout: 45000 }).catch(() => errs.push('หมดเวลารอ'));
 const err = await p.evaluate('window.__error'); if (err) errs.push(err);
 for (const l of (await p.evaluate('window.__info')) ?? []) console.log(l);
-await p.screenshot({ path: out });
+await p.screenshot({ path: out, omitBackground: opt.bg === 'none' });
 if (errs.length) console.log('ข้อผิดพลาด:', [...new Set(errs)].slice(0, 3).join('\n'));
 await b.close(); srv.close();

@@ -31,7 +31,7 @@ export type Msg<T extends Down['t']> = Extract<Down, { t: T }>;
 export interface Act { key: string; text: string; sub?: string; hold?: number; icon?: string; go(): void }
 export interface Corpse { id: number; of: number; k: string; x: number; z: number; lv: number; tier: 0 | 1 | 2; end: number; left: number; d: Decal; wait: number }
 interface Seal { on: number[]; got: boolean[]; p: number; marks: Decal[] }
-interface Field { k: string; x: number; z: number; r: number; end: number; own: number; next: number; d: Decal | null }
+interface Field { k: string; x: number; z: number; r: number; end: number; own: number; next: number; d: Decal | null; foe: boolean }
 
 /** สิ่งที่ตัวเกมเรียกใช้จากหน้าจอ */
 export interface Screen {
@@ -108,6 +108,8 @@ export class Game implements Host {
   name(id: number) { return this.peer(id)?.name ?? '?'; }
   glow(id: number) { return hex(AURAS[this.peer(id)?.look.aura ?? 0]!.hex, 1.45); }
   get hub() { return this.zone?.k === 'hub'; }
+  /** ผู้เล่นคนนี้อยู่ฝั่งตรงข้ามในลานประลองไหม */
+  foeOf(id: number) { const m = this.hostile && id !== this.id ? this.mates.get(id) : null; return !!m && m.tm > 0 && m.tm !== this.me?.team; }
   rivals(): Actor[] { if (!this.hostile) return []; const t = this.me!.team, o: Actor[] = []; for (const m of this.mates.values()) if (m.a && m.tm > 0 && m.tm !== t) o.push(m.a); return o; }
   deny(slot: string, why: string) { this.sound.play('deny', undefined, undefined, 0.7); this.ui.deny(slot, why); }
   login(l: Login) { this.net.connect(l); }
@@ -199,8 +201,8 @@ export class Game implements Host {
   private marks(now: number, real: number) {
     for (const c of this.corpses.values()) if (now > c.end) this.dropCorpse(c, false); else { c.d.a = c.left > 0 ? 0.75 + 0.2 * Math.sin(now / 260) : 0; }
     for (const [i, f] of this.fields) {
-      if (now > f.end) { this.fields.delete(i); if (f.d) f.d.on = false; continue; } f.next -= real; if (f.next > 0) continue; const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * f.r * 0.9, x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r, y = this.fx.ground(x, z), c = this.glow(f.own);
-      if (f.k === 'fire') { f.next = 0.045; this.fx.embers(x, y, z, 1, FIRE, 0.3, 2.6, 0.7); }
+      if (now > f.end) { this.fields.delete(i); if (f.d) f.d.on = false; continue; } f.next -= real; if (f.next > 0) continue; const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * f.r * 0.9, x = f.x + Math.sin(a) * r, z = f.z + Math.cos(a) * r, y = this.fx.ground(x, z), c = f.foe ? WARN : this.glow(f.own);
+      if (f.k === 'fire') { f.next = 0.045; this.fx.embers(x, y, z, 1, f.foe ? WARN : FIRE, 0.3, 2.6, 0.7); }
       else if (f.k === 'arrows') { f.next = 0.05; this.fx.shots.add({ k: SK.arrow, x: x + 1.2, y: y + 8, z, dx: -0.15, dy: -0.99, dz: 0, speed: 34, max: 8, w: 0.07, len: 1.1, color: c, trail: 0.2, end: () => { this.fx.spark(x, y + 0.1, z, 3, c, 4, { up: 4 }); this.fx.puff(x, z, 1, 1, 0.25); } }); this.fx.sound('hitarrow', x, z, 0.25); }
       else if (f.k === 'mend') { f.next = 0.12; this.fx.embers(x, y, z, 1, COL.green, 0.2, 1.5, 1); } else { f.next = 0.16; this.fx.ink(x, y + 0.1, z, 1, c, 0.6, 0.3); }
     }
@@ -328,8 +330,8 @@ export class Game implements Host {
   private field(m: Msg<'zn'>, now: number) {
     const fx = this.fx; if (m.k === 'boom') { const tok = { live: true }; fx.warn({ k: DK.circle, x: m.x, z: m.z, r: m.r }, now, now + m.s * 1000, tok, () => { fx.wave(m.x, m.z, m.r, WARN, 0.4); fx.spark(m.x, 0.5, m.z, 18, COL.gold, 8, { up: 6 }); fx.flare(m.x, 1, m.z, 8, COL.gold, 1.6); fx.bump(0.5, m.x, m.z); this.sound.play('burst', m.x, m.z); }); return; }
     if (m.k === 'rest') { fx.pillar(m.x, m.z, 1.6, 9, COL.green, 1.4); fx.wave(m.x, m.z, m.r, COL.green, 0.9); fx.embers(m.x, 0, m.z, 40, COL.green, 3, 3, 1.6); this.sound.play('heal', m.x, m.z); return; }
-    const c = this.glow(m.own), k = { fire: DK.fire, arrows: DK.arrows, trap: DK.trap, mend: DK.mend }[m.k]; const d = k === undefined ? null : fx.mark(k, m.x, m.z, m.r, m.k === 'fire' ? FIRE : m.k === 'mend' ? COL.green : c, undefined, 0.95);
-    if (d) d.life = m.s; this.fields.set(m.id, { k: m.k, x: m.x, z: m.z, r: m.r, end: now + m.s * 1000, own: m.own, next: 0, d });
+    const foe = this.foeOf(m.own), c = foe && m.k !== 'mend' ? WARN : this.glow(m.own), k = { fire: DK.fire, arrows: DK.arrows, trap: DK.trap, mend: DK.mend }[m.k]; const d = k === undefined ? null : fx.mark(k, m.x, m.z, m.r, m.k === 'fire' && !foe ? FIRE : m.k === 'mend' ? COL.green : c, undefined, 0.95);
+    if (d) d.life = m.s; this.fields.set(m.id, { k: m.k, x: m.x, z: m.z, r: m.r, end: now + m.s * 1000, own: m.own, next: 0, d, foe });
   }
   private moved(m: Msg<'tp'>) {
     const fx = this.fx, a = this.actor(m.id), u = this.units.get(m.id), puff = (x: number, z: number, c: THREE.Color) => { fx.ink(x, fx.ground(x, z) + 0.9, z, 16, COL.ink, 3.4, 0.5); fx.halo(x, fx.ground(x, z) + 1, z, 0.8, c, 0.3, 2); };

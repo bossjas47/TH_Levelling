@@ -71,7 +71,7 @@ export class Hud {
   /** ข้อมูลที่ไม่เปลี่ยนบ่อย เรียกเมื่อฮีโร่เปลี่ยน */
   hero() {
     const g = this.g, H = g.hero; if (!H) return; const C = CLASSES[H.cls]; text(this.lv, `เลเวล ${H.level}`); text(this.nm, H.name); text(this.cn, H.path ? C.paths.find((p) => p.id === H.path)?.name ?? C.name : C.name);
-    text(this.pt, H.points ? `${H.points} แต้มรออัป (C)` : H.sp ? `${H.sp} แต้มสกิล (K)` : ''); css(this.xp, 'transform', `scaleX(${Math.min(1, H.exp / expNext(H.level)).toFixed(3)})`);
+    text(this.pt, H.points ? `${H.points} แต้มรออัป${g.input.touch ? '' : ' (C)'}` : H.sp ? `${H.sp} แต้มสกิล${g.input.touch ? '' : ' (K)'}` : ''); css(this.xp, 'transform', `scaleX(${Math.min(1, H.exp / expNext(H.level)).toFixed(3)})`);
     for (const s of SKILL_SLOTS) { const q = C.skills[s], k = this.keys.get(s)!; k.icon(q.icon); k.el.title = q.name; }
     this.keys.get('hp')!.badge(String(H.goods.hp)); this.keys.get('mp')!.badge(String(H.goods.mp)); css(this.keys.get('domain')!.el, 'display', H.level >= 50 ? '' : 'none');
     const q = QUESTS[H.quest], qd = !!q && questHave(H, q) >= q.goal.n, dd = !H.daily.done && dailyDone(H); for (const [w, on] of [['status', H.points > 0], ['skill', H.sp > 0 && H.level > 1], ['quest', qd || dd], ['army', false], ['bag', H.goods.box > 0]] as const) cls(this.menuB.get(w)!, 'dot', on); this.trackKey = '';
@@ -112,7 +112,7 @@ export class Hud {
     let k = '', kids: Parameters<typeof fill>[1] = ''; const S = g.stage;
     if (S instanceof GateStage && z) { const R = S.dun.rooms.filter((r) => r.kind !== 'start' && r.kind !== 'rest'), done = R.filter((r) => S.state[r.id] === 2).length, sec = (g.net.now() - g.startAt) / 1000, txt = S.exitOn || g.cleared ? 'เกตปิดแล้ว ฉลุเจ้าเกตแล้วเดินเข้าประตูกลับ' : S.state.includes(1) ? (g.boss ? 'ล้มเจ้าเกต' : 'กวาดห้องนี้ให้หมด') : 'หาทางไปห้องเจ้าเกต'; k = `g${done}${txt}`; if (k !== this.trackKey) kids = [h('h4', `เกต ${z.g} เลเวล ${z.lv}${z.frenzy ? ' · คลั่ง' : ''}`), h('p', txt), h('p.mut.sm', `ห้อง ${done}/${R.length}  ·  เงาออกรบได้ ${fieldCap(g.mates.size + 1, H.level, g.me!.d.slots)} ตน`), h('p.mut.sm.num.tm')]; const tm = this.track.querySelector('.tm'); if (tm) text(tm, g.cleared ? mmss(g.cleared.sec) : mmss(Math.max(0, sec))); }
     else if (z?.k === 'duel') { k = 'duel'; if (k !== this.trackKey) kids = [h('h4', 'ลานประลอง'), h('p', z.duel?.mode === 'ffa' ? 'ตัวใครตัวมัน' : 'แบ่งทีม ชนะ 2 ใน 3 ยก'), h('p.mut.sm', z.duel?.army ? 'พาคณะเงาลงสนาม' : 'ไม่ใช้เงา')]; }
-    else { const q = QUESTS[H.quest]; if (q) { const v = Math.min(q.goal.n, questHave(H, q)); k = `q${q.id}${v}`; if (k !== this.trackKey) kids = [h('small.mut', q.ch), h('h4', q.name), h('p', v >= q.goal.n ? 'สำเร็จแล้ว กด J รับรางวัล' : q.text), h('div.meter', h('i', { style: { transform: `scaleX(${v / q.goal.n})` } }))]; } else { k = 'end'; if (k !== this.trackKey) kids = [h('h4', 'จบเรื่องหลักแล้ว'), h('p', 'ลงเกต S แบบคลั่งต่อได้เลย')]; } }
+    else { const q = QUESTS[H.quest]; if (q) { const v = Math.min(q.goal.n, questHave(H, q)); k = `q${q.id}${v}`; if (k !== this.trackKey) kids = [h('small.mut', q.ch), h('h4', q.name), h('p', v >= q.goal.n ? (g.input.touch ? 'สำเร็จแล้ว แตะปุ่มม้วนกระดาษเพื่อรับรางวัล' : 'สำเร็จแล้ว กด J รับรางวัล') : q.text), h('div.meter', h('i', { style: { transform: `scaleX(${v / q.goal.n})` } }))]; } else { k = 'end'; if (k !== this.trackKey) kids = [h('h4', 'จบเรื่องหลักแล้ว'), h('p', 'ลงเกต S แบบคลั่งต่อได้เลย')]; } }
     if (k !== this.trackKey) { this.trackKey = k; fill(this.track, kids); }
   }
 
@@ -123,14 +123,15 @@ export class Hud {
   }
 
   /** ป้ายที่ตามตำแหน่งในโลก */
+  private em = 16; private emAt = 0;
   private marks(T: number) {
-    const g = this.g, me = g.me!, U = this.tagM; for (const t of U.values()) t.on = false; let n = 0;
+    const g = this.g, me = g.me!, U = this.tagM; for (const t of U.values()) t.on = false; let n = 0; if (T > this.emAt) { this.emAt = T + 1500; this.em = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
     const put = (k: string, x: number, y: number, z: number, name: string, sub: string, col: string, c: string, far: number, id = 0) => {
-      const d = Math.hypot(x - me.x, z - me.z); if (d > far || n >= 14) return; const q = this.proj(x, y, z); if (!q || q[0] < -60 || q[0] > g.view.w + 60 || q[1] < -20 || q[1] > g.view.h) return; n++;
+      const d = Math.hypot(x - me.x, z - me.z); if (d > far || n >= 14) return; const q = this.proj(x, y, z); if (!q || q[0] < -60 || q[0] > g.view.w + 60 || q[1] < -20 || q[1] > g.view.h || (q[0] > g.view.w - this.em * 17 && q[1] < this.em * 19)) return; n++;
       let t = U.get(k); if (!t) { const nm = h('span'), sm = h('small'), bub = h('div.bub'); t = { el: h('div.tag.sh', { class: c }, bub, nm, sm), nm, sm, bub, t: 0, on: true }; U.set(k, t); this.tags.append(t.el); } t.on = true;
       text(t.nm, name); text(t.sm, sub); css(t.nm, 'color', col); css(t.el, 'transform', `translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px) translate(-50%,-100%)`); css(t.el, 'opacity', Math.min(1, (far - d) / 4 + 0.15).toFixed(2)); const b = this.bubs.get(id); if (b && T > b.t) this.bubs.delete(id); const s = b && T < b.t ? b.m : ''; text(t.bub, s); css(t.bub, 'display', s ? '' : 'none');
     };
-    for (const m of g.mates.values()) { const p = g.peer(m.id); if (p) put(`p${m.id}`, m.x, (m.a?.y ?? 0) + (m.down ? 0.9 : 2.05), m.z, p.name, g.hub ? TITLES.find((t) => t.id === p.title)?.name ?? '' : '', AURAS[p.look.aura]!.soft, '', 60, m.id); }
+    for (const m of g.mates.values()) { const p = g.peer(m.id); if (p) put(`p${m.id}`, m.x, (m.a?.y ?? 0) + (m.down ? 0.9 : 2.05), m.z, p.name, g.hub ? TITLES.find((t) => t.id === p.title)?.name ?? '' : '', g.foeOf(m.id) ? '#ff86b6' : AURAS[p.look.aura]!.soft, '', 60, m.id); }
     const mine = this.bubs.get(g.id); if (mine) put('me', me.x, me.y + 2.05, me.z, '', '', '#fff', '', 99, g.id);
     if (g.stage instanceof HubStage) for (const q of g.stage.npcs) put(`n${q.spot.id}`, q.spot.x, g.stage.yAt(q.spot.x, q.spot.z) + 2.1, q.spot.z, q.spot.who ?? q.spot.name, q.spot.who ? q.spot.name : '', '#ffcf7a', '', 26);
     if (g.hub) { for (const s of SPOTS) if (s.act === 'gate' && Math.hypot(s.x - me.x, s.z - me.z) < 70) { const G = GATES[s.gate as GateId]; put(`g${s.id}`, s.x, g.stage.yAt(s.x, s.z) + 6.6, s.z, `เกต ${G.id} · ${G.name}`, `เลเวล ${G.lv[0]}–${G.lv[1]}`, G.color, '', 70); } }
@@ -167,7 +168,7 @@ export class Hud {
   // ---------------------------------------------------------------- แผงสถานการณ์
   fall(on: boolean, free = false) {
     this.fallOn = on; this.fallEl.style.display = on ? '' : 'none'; if (!on) return; const g = this.g, w = g.hero!.goods.wake, rise = (wake: boolean) => () => g.net.send({ t: 'rise', wake });
-    fill(this.fallEl, h('h2', 'ล้มแล้ว'), this.fallT, h('div.row', free && h('button.btn.hot', { onclick: rise(false) }, icon('sun'), 'ลุกขึ้นเอง (F)'), w > 0 && h('button.btn', { onclick: rise(true) }, icon('thread'), `ใช้${GOODS.wake.name} ×${w} (${free ? 'G' : 'F'})`)));
+    fill(this.fallEl, h('h2', 'ล้มแล้ว'), this.fallT, h('div.row', free && h('button.btn.hot', { onclick: rise(false) }, icon('sun'), 'ลุกขึ้นเอง', h('span.pc', ' (F)')), w > 0 && h('button.btn', { onclick: rise(true) }, icon('thread'), `ใช้${GOODS.wake.name} ×${w}`, h('span.pc', ` (${free ? 'G' : 'F'})`))));
   }
   private fallTick(T: number) {
     const g = this.g, i = g.input, w = g.hero!.goods.wake > 0, ok = T - g.fell > 950; text(this.fallT, g.free ? 'เกตนี้ลุกเองได้หนึ่งครั้ง' : w ? 'ใช้ของเรียกขวัญ หรือรอเพื่อนมาดึง' : g.mates.size ? 'รอเพื่อนมาดึงขวัญขึ้นมา' : 'ไม่มีใครดึงขึ้นมาแล้ว…');
@@ -175,7 +176,7 @@ export class Hud {
   }
   private wipeAt = 0;
   wipe(on: boolean) {
-    this.wiped = on; this.wipeAt = performance.now(); this.sideEl.style.display = on ? '' : 'none'; this.sideEl.className = 'result mid'; if (!on) return; const g = this.g; fill(this.sideEl, h('div.pane.box', h('h2.bad', 'ล้มทั้งทีม'), h('p', 'เริ่มใหม่จากจุดพักล่าสุด ห้องที่เคลียร์แล้วยังเปิดอยู่'), h('div.row', h('button.btn.hot', { onclick: () => g.net.send({ t: 'retry' }) }, 'สู้ต่อจากจุดพัก (F)'), h('button.btn', { onclick: () => g.net.send({ t: 'leave' }) }, 'กลับพระนคร')))); g.input.unlock();
+    this.wiped = on; this.wipeAt = performance.now(); this.sideEl.style.display = on ? '' : 'none'; this.sideEl.className = 'result mid'; if (!on) return; const g = this.g; fill(this.sideEl, h('div.pane.box', h('h2.bad', 'ล้มทั้งทีม'), h('p', 'เริ่มใหม่จากจุดพักล่าสุด ห้องที่เคลียร์แล้วยังเปิดอยู่'), h('div.row', h('button.btn.hot', { onclick: () => g.net.send({ t: 'retry' }) }, 'สู้ต่อจากจุดพัก', h('span.pc', ' (F)')), h('button.btn', { onclick: () => g.net.send({ t: 'leave' }) }, 'กลับพระนคร')))); g.input.unlock();
   }
   wiped = false;
   clear(m: Msg<'clear'>) {

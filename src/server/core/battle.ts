@@ -30,6 +30,7 @@ export abstract class Battle extends Zone {
   private batch: [number, number, number, number][] = [];
   private nextId = 16;
   /** ตัวคูณความเสียหายระหว่างผู้เล่นด้วยกัน */ protected pvp = 1;
+  /** ตัวคูณการฟื้นเลือดจากสกิล */ protected cure = 1;
 
   // ---------------------------------------------------------------- จุดที่แต่ละโหมดกำหนดเอง
   protected onNpcDeath(_n: Npc, _by: Player | null) {}
@@ -172,6 +173,7 @@ export abstract class Battle extends Zone {
     return this.live().filter((q) => !this.hostile(q.team, p.team) && (fallen || q.alive) && dist2(q.x, q.z, p.x, p.z) < r * r);
   }
   heal(q: Player, v: number, by: Player | null) {
+    v *= this.cure;
     if (!q.alive) return;
     const a = Math.min(q.d.hp - q.hp, v * this.healCut());
     q.hp += a;

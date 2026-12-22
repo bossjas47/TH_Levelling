@@ -20,7 +20,8 @@ async function main() {
   const cols = Math.min(Number(q.get('cols') ?? 6), cells.length);
   const rows = Math.ceil(cells.length / cols);
   const live = q.get('live') === '1';
-  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: q.get('bg') === 'none' });
+  if (q.get('bg') === 'none') { r.setClearColor(0, 0); document.documentElement.style.background = document.body.style.background = 'none'; }
   const W = live ? innerWidth : cw * cols, H = live ? innerHeight : chh * rows;
   r.setSize(W, H);
   document.body.appendChild(r.domElement);
@@ -33,8 +34,9 @@ async function main() {
     const scene = new THREE.Scene();
     const mood = applyMood(q.get('mood') ?? 'studio', makeLights(scene), scene);
     scene.fog = null;
-    scene.background = new THREE.Color(q.get('bg') ? `#${q.get('bg')}` : mood.low).lerp(new THREE.Color(0x8890b0), q.get('bg') ? 0 : 0.18);
-    const floorC = (scene.background as THREE.Color).clone().multiplyScalar(0.55);
+    const clear = q.get('bg') === 'none', back = new THREE.Color(q.get('bg') && !clear ? `#${q.get('bg')}` : mood.low).lerp(new THREE.Color(0x8890b0), q.get('bg') ? 0 : 0.18);
+    scene.background = clear ? null : back;
+    const floorC = back.clone().multiplyScalar(0.55);
     const g = await loadModel(name);
     const box = new THREE.Box3();
     let tris = 0, meshes = 0;
@@ -77,7 +79,7 @@ async function main() {
     const rad = Math.max(size.x, size.z) * 0.5;
     const floor = new THREE.Mesh(new THREE.CircleGeometry(Math.max(rad * 1.15, 0.5), 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: floorC }));
     floor.position.y = Math.min(box.min.y, 0) - 0.002;
-    scene.add(floor);
+    if (!clear) scene.add(floor);
     return { scene, crowd, box, size, rad, stat, av: null as Avatar | null };
   }
 

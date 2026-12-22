@@ -12,7 +12,11 @@ import { r2 } from './npc.ts';
 import type { Player } from './player.ts';
 
 export const DUEL_R = 21;
-const LV = 60;
+const LV = 60, PVP = 0.062;
+/** วินาทีที่เริ่มเร่ง และวินาทีที่ตัดสินด้วยเลือดที่เหลือ */
+const HEAT = 60, LIMIT = 130;
+/** ปรับแรงกับเลือดของแต่ละอาชีพเฉพาะในลานประลอง วัดด้วย tests/duel.ts */
+const TUNE: Record<string, [number, number]> = { boxer: [1.25, 1.22], glaive: [1.12, 1.14], assassin: [1.02, 1.06], guardian: [0.85, 0.9], ranger: [0.92, 0.95], mystic: [1.04, 1], healer: [0.98, 1] };
 /** ทุกคนเลเวล 60 ของเกรดเดียวกัน แต่ยังคงสัดส่วนแต้มที่อัป สาย และสกิลติดตัวของตัวเอง */
 function fair(h: Hero): Derived {
   let sum = 0;
@@ -21,7 +25,8 @@ function fair(h: Hero): Derived {
   for (const k of STATS) a[k] = Math.round(sum > 0 ? (h.alloc[k] / sum) * 295 : 59);
   const R = new Rng(77), gear = (['weapon', 'armor', 'gloves', 'boots', 'charm'] as const).map((s, i) => ({ ...rollItem(R, i, LV, 'C', 2, s), m: [] }));
   const mods = heroMods({ ...h, equip: {} });
-  return derive({ cls: h.cls, level: LV, alloc: a, mods: [...mods, ...gear.map(itemMods)] });
+  const d = derive({ cls: h.cls, level: LV, alloc: a, mods: [...mods, ...gear.map(itemMods)] }), [A, B] = TUNE[h.cls] ?? [1, 1];
+  d.atk *= A; d.hp = Math.round(d.hp * B); return d;
 }
 
 export class DuelZone extends Battle {
@@ -30,11 +35,11 @@ export class DuelZone extends Battle {
   private phase: 'wait' | 'count' | 'fight' | 'end' = 'wait';
   private at = 0; private last = -1;
   private sideOf = new Map<number, number>();
-  private began = 0;
+  private began = 0; private rounds = 0; private hot = false;
 
   constructor(game: Game, id: string, readonly lobby: DuelLobby) {
     super(game, id, 'duel');
-    this.pvp = 0.062;
+    this.pvp = PVP;
     this.col.extra = (p, r) => { const d = Math.hypot(p.x, p.z), R = DUEL_R - r; if (d > R) { p.x *= R / d; p.z *= R / d; } };
     for (const [id2, s] of lobby.sides) if (s > 0) this.sideOf.set(id2, lobby.mode === 'ffa' ? id2 : s);
     this.at = this.now + 20000;
@@ -71,8 +76,12 @@ export class DuelZone extends Battle {
       if (s !== this.last && s >= 0) { this.last = s; this.bcast({ t: 'count', n: s }); }
       if (now >= this.at) { this.phase = 'fight'; this.began = now; }
     } else if (this.phase === 'fight') {
-      const alive = new Set(fighters.filter((p) => p.alive).map((p) => p.team));
-      if (alive.size <= 1 || now - this.began > 180000) this.finish([...alive][0] ?? 0, alive.size > 1);
+      const sec = (now - this.began) / 1000, k = 1 + Math.max(0, sec - HEAT) / 25;
+      this.pvp = PVP * k; this.cure = 1 / k;
+      if (sec > HEAT && !this.hot) { this.hot = true; this.bcast({ t: 'say', m: 'ไฟหลังฉากลุกแรง ความเสียหายแรงขึ้นเรื่อย ๆ และฟื้นเลือดได้น้อยลง', k: 'info' }); }
+      // แต้มเลือดรวมของแต่ละฝั่ง หมดเวลาแล้วใครเหลือมากกว่าชนะ
+      const left = new Map<number, number>(); for (const p of fighters) if (p.alive) left.set(p.team, (left.get(p.team) ?? 0) + p.hp / p.d.hp);
+      if (left.size <= 1 || sec > LIMIT) this.finish([...left].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0);
     } else if (now > this.at) { for (const p of [...this.players.values()]) this.game.toHub(p); this.dead = true; }
     if (!this.live().length && now - this.at > 30000) this.dead = true;
   }
@@ -86,12 +95,12 @@ export class DuelZone extends Battle {
       this.bcast({ t: 'tp', id: p.id, x: r2(p.x), z: r2(p.z), y: r2(p.yaw), how: 'go' });
       if (this.lobby.army) this.deploy(p);
     }
-    this.fields = [];
+    this.fields = []; this.pvp = PVP; this.cure = 1; this.hot = false;
     this.phase = 'count'; this.at = this.now + 3600; this.last = -1;
   }
-  private finish(team: number, draw: boolean) {
-    if (!draw && team) this.wins.set(team, (this.wins.get(team) ?? 0) + 1);
-    const top = Math.max(0, ...this.wins.values()), over = this.lobby.mode === 'ffa' || top >= 2;
+  private finish(team: number) {
+    this.rounds++; if (team) this.wins.set(team, (this.wins.get(team) ?? 0) + 1);
+    const top = Math.max(0, ...this.wins.values()), over = this.lobby.mode === 'ffa' || top >= 2 || this.rounds >= 5;
     const names = [...this.sideOf].filter(([, s]) => s === team).map(([i]) => this.game.nameOf(i));
     this.bcast({ t: 'duelEnd', win: over ? team : -team, names });
     if (!over) { this.phase = 'count'; this.at = this.now + 6500; this.last = 3; this.after(this.now + 2900, () => this.round()); return; }
