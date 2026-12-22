@@ -15,10 +15,28 @@ export const toonShared = {
   uPierce: { value: null as THREE.Texture | null },
   uGlowGain: { value: 1.6 },
   uGlossTint: { value: new THREE.Color(0xdfe6ff) },
+  /** แผนที่แสงไฟของฉาก (มองจากบน) กรอบ = x0, z0, 1/กว้าง, 1/ยาว */
+  uPool: { value: null as THREE.Texture | null },
+  uPoolBox: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uPoolGain: { value: 0 },
+  /** 0..1 ภาพทั้งจอกลายเป็นจอหนังใหญ่: ฉากเป็นผ้าย้อนแสง ตัวละครเป็นเงาฉลุ */
+  uTheatre: { value: 0 },
+  uRes: { value: new THREE.Vector2(1280, 720) },
 };
+/** ผ้าจอหนังย้อนแสงไฟตะเกียง ใช้ร่วมกันทุกวัสดุ */
+export const CLOTH = /* glsl */ `
+uniform float uTheatre; uniform vec2 uRes;
+vec3 cloth() {
+  vec2 q = gl_FragCoord.xy / uRes - vec2( 0.5, 0.42 ); q.x *= uRes.x / uRes.y;
+  float d = length( q );
+  vec3 c = mix( vec3( 2.1, 1.12, 0.42 ), vec3( 0.42, 0.10, 0.03 ), smoothstep( 0.05, 0.85, d ) );
+  float weave = sin( gl_FragCoord.x * 1.7 ) * sin( gl_FragCoord.y * 1.7 );
+  return c * ( 0.95 + 0.05 * weave );
+}`;
 
 export function initToon() {
   if (!toonShared.uPierce.value) toonShared.uPierce.value = makePierceTexture(256);
+  if (!toonShared.uPool.value) { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; toonShared.uPool.value = t; }
 }
 
 export interface FxUniforms {
@@ -52,6 +70,19 @@ vec3 getGradientIrradiance( vec3 normal, vec3 lightDirection ) {
 const FRAG_HEAD = /* glsl */ `
 uniform float uTime; uniform vec3 uRim; uniform sampler2D uPierce; uniform float uGlowGain; uniform vec3 uGlossTint;
 varying vec3 vRest; varying vec3 vRestN;
+${CLOTH}
+#ifndef OUTLINE
+  varying vec3 vW; uniform sampler2D uPool; uniform vec4 uPoolBox; uniform float uPoolGain;
+  /** แสงไฟใกล้ตัว: ตัดเป็นชั้นแบบอนิเมะ จางลงตามความสูง */
+  vec3 poolAt( vec3 w ) {
+    vec3 c = texture2D( uPool, ( w.xz - uPoolBox.xy ) * uPoolBox.zw ).rgb;
+    float l = max( c.r, max( c.g, c.b ) );
+    if ( l < 0.004 ) return vec3( 0.0 );
+    float s = l * 5.0, k = floor( s ), f = s - k, e = fwidth( s ) * 0.75 + 0.02;
+    float b = ( k + smoothstep( 0.5 - e, 0.5 + e, f ) ) / 5.0;
+    return c * ( mix( l, b, 0.6 ) / l ) * uPoolGain * exp( -max( w.y - 1.2, 0.0 ) * 0.17 );
+  }
+#endif
 #ifdef FACE
   uniform float uUnlit;
 #endif
@@ -114,6 +145,11 @@ const FRAG_OUT = /* glsl */ `
     outgoingLight = mix( outgoingLight, diffuseColor.rgb * 1.15, uUnlit );
     rim = 0.0;
   #endif
+  vec3 pool = poolAt( vW );
+  outgoingLight += diffuseColor.rgb * pool * ( 0.72 + 0.28 * upN );
+  #ifdef STATIC
+    rim *= 0.25;
+  #endif
   outgoingLight += uRim * rim * ( 0.34 + 0.9 * diffuseColor.rgb );
   outgoingLight = mix( outgoingLight, diffuseColor.rgb * uGlowGain, glowSlot );
   if ( FX_SHADOW > 0.001 ) {
@@ -130,8 +166,27 @@ const FRAG_OUT = /* glsl */ `
   }
   outgoingLight = mix( outgoingLight, vec3( 1.25, 1.18, 1.1 ), FX_FLASH );
   outgoingLight = mix( outgoingLight, FX_AURA * 2.0, dzEdge );
+  if ( uTheatre > 0.001 ) {
+    #ifdef STATIC
+      vec3 th = cloth();
+    #else
+      float hl = smoothstep( 0.35, 0.6, pierce( vRest * ( 2.6 / FX_SCALE ), vRestN ) );
+      vec3 th = mix( vec3( 0.012, 0.006, 0.008 ), cloth() * 0.85, hl * 0.8 );
+      th = mix( th, cloth() * 1.5, glowSlot );
+    #endif
+    outgoingLight = mix( outgoingLight, th, uTheatre );
+  }
 }
 #include <opaque_fragment>`;
+const FRAG_FOG = /* glsl */ `
+#ifdef USE_FOG
+  #ifdef FOG_EXP2
+    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+  #else
+    float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+  #endif
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor * ( 1.0 - uTheatre ) );
+#endif`;
 
 export interface ToonOpts {
   map?: THREE.Texture | null;
@@ -141,6 +196,7 @@ export interface ToonOpts {
   side?: THREE.Side;
   transparent?: boolean;
   /** แผ่นหน้า: ไม่มีช่องสี และสว่างกว่าแสงจริงเล็กน้อยให้ตาอ่านออกในที่มืด */ face?: boolean;
+  /** ของนิ่งในฉาก  rows = เปลี่ยนแถวพาเลตรายชิ้นด้วย attribute iRow */ fixed?: boolean; rows?: boolean;
 }
 
 /** ส่วนแก้ vertex shader สำหรับฝูง: อ่านเมทริกซ์กระดูกจากเท็กซ์เจอร์ตามเฟรมของแต่ละตัว */
@@ -176,6 +232,7 @@ export function toonMaterial(o: ToonOpts = {}): THREE.MeshToonMaterial {
   m.userData.unlit = unlit;
   if (crowd) m.defines = { ...(m.defines ?? {}), CROWD: '' };
   if (o.face) m.defines = { ...(m.defines ?? {}), FACE: '' };
+  if (o.fixed) m.defines = { ...(m.defines ?? {}), STATIC: '' };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, toonShared, fx);
     if (o.face) s.uniforms.uUnlit = unlit;
@@ -184,16 +241,24 @@ export function toonMaterial(o: ToonOpts = {}): THREE.MeshToonMaterial {
       s.uniforms.uBoneCount = { value: crowd.bones };
     }
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vRest; varying vec3 vRestN;\n${crowd ? `${CROWD_PARS}\nvarying vec4 vFx; varying vec3 vAura; varying float vScale;` : ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vRest; varying vec3 vRestN; varying vec3 vW;\n${o.rows ? 'attribute float iRow;' : ''}${crowd ? `${CROWD_PARS}\nvarying vec4 vFx; varying vec3 vAura; varying float vScale;` : ''}`)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>${o.rows ? '\nvMapUv.y += iRow;' : ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 wP = vec4( transformed, 1.0 );
+        #ifdef USE_INSTANCING
+          wP = instanceMatrix * wP;
+        #endif
+        vW = ( modelMatrix * wP ).xyz;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\nvRestN = objectNormal;${crowd ? '\nmat4 cm = crowdMatrix(); objectNormal = mat3( cm ) * objectNormal; vFx = iFx; vAura = iAura.rgb; vScale = iAura.a;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvRest = position;${crowd ? '\ntransformed = ( cm * vec4( transformed, 1.0 ) ).xyz;' : ''}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
       .replace('#include <gradientmap_pars_fragment>', RAMP)
       .replace('#include <map_fragment>', `${FRAG_DISSOLVE}\n#include <map_fragment>`)
-      .replace('#include <opaque_fragment>', FRAG_OUT);
+      .replace('#include <opaque_fragment>', FRAG_OUT)
+      .replace('#include <fog_fragment>', FRAG_FOG);
   };
-  m.customProgramCacheKey = () => `toon${crowd ? 'C' : ''}${o.face ? 'F' : ''}`;
+  m.customProgramCacheKey = () => `toon${crowd ? 'C' : ''}${o.face ? 'F' : ''}${o.fixed ? 'S' : ''}${o.rows ? 'R' : ''}`;
   return m;
 }
 
@@ -204,9 +269,9 @@ export function outlineMaterial(o: { crowd?: ToonOpts['crowd']; fx?: FxUniforms;
   const m = new THREE.MeshBasicMaterial({ color: o.color ?? 0x140c1c, side: THREE.BackSide });
   const fx = o.fx ?? fxUniforms();
   const crowd = o.crowd;
-  if (crowd) m.defines = { ...(m.defines ?? {}), CROWD: '' };
+  m.defines = { ...(m.defines ?? {}), OUTLINE: '', ...(crowd ? { CROWD: '' } : {}) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, fx, { uWidth: outlineShared.uWidth, uTime: toonShared.uTime, uRim: toonShared.uRim, uPierce: toonShared.uPierce, uGlowGain: toonShared.uGlowGain, uGlossTint: toonShared.uGlossTint });
+    Object.assign(s.uniforms, fx, { uTheatre: toonShared.uTheatre, uRes: toonShared.uRes, uWidth: outlineShared.uWidth, uTime: toonShared.uTime, uRim: toonShared.uRim, uPierce: toonShared.uPierce, uGlowGain: toonShared.uGlowGain, uGlossTint: toonShared.uGlossTint });
     if (crowd) {
       s.uniforms.uBones = crowd.tex;
       s.uniforms.uBoneCount = { value: crowd.bones };
@@ -225,7 +290,8 @@ export function outlineMaterial(o: { crowd?: ToonOpts['crowd']; fx?: FxUniforms;
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
       .replace('#include <map_fragment>', `${FRAG_DISSOLVE}\n#include <map_fragment>`)
-      .replace('#include <opaque_fragment>', `outgoingLight = mix( outgoingLight, FX_AURA * 0.8, FX_SHADOW * 0.85 ); outgoingLight = mix( outgoingLight, FX_AURA * 1.6, dzEdge );\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `outgoingLight = mix( outgoingLight, FX_AURA * 0.8, FX_SHADOW * 0.85 ); outgoingLight = mix( outgoingLight, FX_AURA * 1.6, dzEdge ); outgoingLight = mix( outgoingLight, vec3( 0.01, 0.005, 0.006 ), uTheatre );\n#include <opaque_fragment>`)
+      .replace('#include <fog_fragment>', FRAG_FOG);
     if (!crowd) {
       s.vertexShader = s.vertexShader.replace('#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )', '#if 1');
     }

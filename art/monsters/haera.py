@@ -220,8 +220,8 @@ def animate(rig):
              neck=["neck1", "neck2", "head"], jaw="jaw", tail=TAIL)
     r.hang(TAIL, stiff=(1100, 420), hang=0, damp=(52, 27), drift=0.05, rad=0.05, limit=(9, 20))
     for i, sd in enumerate((".L", ".R")):
-        r.hang([f"wa{k}{sd}" for k in (1, 2, 3)], stiff=(46, 22), hang=(5, 9), damp=(5, 3.4), drift=(0.25, 0.55), phase=0.9 * i, rad=0.02, limit=(48, 60))
-        r.hang([f"wb{k}{sd}" for k in (1, 2)], stiff=(44, 24), hang=(8, 12), damp=(5, 3.6), drift=(0.18, 0.4), phase=1.7 + 0.8 * i, rad=0.02, limit=(48, 60))
+        r.hang([f"wa{k}{sd}" for k in (1, 2, 3)], stiff=(120, 70), hang=(6, 10), damp=(13, 9), drift=(0.25, 0.55), phase=0.9 * i, rad=0.02, limit=(34, 34), spill=(0.6 if sd == ".L" else -0.6, -0.8))
+        r.hang([f"wb{k}{sd}" for k in (1, 2)], stiff=(120, 74), hang=(8, 12), damp=(13, 9), drift=(0.18, 0.4), phase=1.7 + 0.8 * i, rad=0.02, limit=(34, 34), spill=(0.8 if sd == ".L" else -0.8, -0.6))
         r.hang([f"frill{sd}"], stiff=260, hang=0, damp=13, drift=0.10, phase=0.5 * i, limit=26)
     r.solid("neck2", "head", 0.16)
     st = dict(body=(0, 0, -0.03), chest=(0, 3, 0), neck=(0, -10, 0), head=(0, 10, 0), jaw=(7,), tail=(0, 8))

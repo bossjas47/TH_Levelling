@@ -1,0 +1,77 @@
+/** ของนิ่งทั้งฉาก: ชิ้นเหมือนกันวาดรวมคำสั่งเดียว ตัดตัวที่อยู่นอกจอหรือไกลเกินออกทุกเฟรม */
+import * as THREE from 'three';
+import { toonMaterial } from './toon.ts';
+
+interface One { x: number; y: number; z: number; r: number; row: number; m: Float32Array; far: number; on: boolean }
+interface Kind { mesh: THREE.InstancedMesh; rows: THREE.InstancedBufferAttribute | null; list: One[]; base: number; dirty: boolean }
+
+const mats = new WeakMap<THREE.Texture, { a: THREE.Material; b: THREE.Material }>();
+function matOf(map: THREE.Texture | null) {
+  if (!map) return { a: toonMaterial({ fixed: true }), b: toonMaterial({ fixed: true }) };
+  let m = mats.get(map);
+  if (!m) { m = { a: toonMaterial({ map, fixed: true }), b: toonMaterial({ map, fixed: true, rows: true }) }; mats.set(map, m); }
+  return m;
+}
+const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), M = new THREE.Matrix4(), ball = new THREE.Sphere();
+
+export class Statics {
+  readonly group = new THREE.Group();
+  private kinds = new Map<string, Kind>();
+  /** ตัวคูณระยะมองเห็นตามคุณภาพภาพ */ far = 1;
+
+  /** ลงทะเบียนชนิดชิ้น  rows = จำนวนแถวพาเลตของไฟล์ (เปลี่ยนสีรายชิ้นได้) */
+  kind(id: string, src: THREE.Mesh, cap: number, rows = 0) {
+    if (this.kinds.has(id) || !cap) return;
+    const map = (src.material as THREE.MeshStandardMaterial).map ?? null, m = matOf(map);
+    const g = rows ? src.geometry.clone() : src.geometry;
+    let at: THREE.InstancedBufferAttribute | null = null, base = 0;
+    if (rows) {
+      at = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+      g.setAttribute('iRow', at);
+      const uv = g.getAttribute('uv'); base = uv ? Math.floor((1 - uv.getY(0)) * rows) : 0;
+    }
+    const mesh = new THREE.InstancedMesh(g, rows ? m.b : m.a, cap);
+    mesh.frustumCulled = false; mesh.count = 0; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.userData.rows = rows; mesh.matrixAutoUpdate = false;
+    this.group.add(mesh);
+    this.kinds.set(id, { mesh, rows: at, list: [], base, dirty: true });
+  }
+  has(id: string) { return this.kinds.has(id); }
+  add(id: string, x: number, y: number, z: number, yaw: number, sx = 1, sy = 1, sz = 1, row = -1): One | null {
+    const k = this.kinds.get(id);
+    if (!k) return null;
+    M.compose(p.set(x, y, z), q.setFromAxisAngle(up, yaw), s.set(sx, sy, sz));
+    const g = k.mesh.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    ball.copy(g.boundingSphere!).applyMatrix4(M);
+    const R = k.mesh.userData.rows as number;
+    const o: One = { x: ball.center.x, y: ball.center.y, z: ball.center.z, r: ball.radius, row: R && row >= 0 ? -(row - k.base) / R : 0, m: new Float32Array(M.elements), far: Math.min(420, 34 + ball.radius * 26), on: true };
+    k.list.push(o);
+    return o;
+  }
+  update(cam: THREE.Camera, fr: THREE.Frustum) {
+    const cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+    for (const k of this.kinds.values()) {
+      const a = k.mesh.instanceMatrix.array as Float32Array, rw = k.rows?.array as Float32Array | undefined;
+      let n = 0;
+      for (const o of k.list) {
+        if (!o.on) continue;
+        const F = o.far * this.far + o.r, d = (o.x - cx) ** 2 + (o.y - cy) ** 2 + (o.z - cz) ** 2;
+        if (d > F * F) continue;
+        ball.center.set(o.x, o.y, o.z); ball.radius = o.r;
+        if (!fr.intersectsSphere(ball)) continue;
+        a.set(o.m, n * 16);
+        if (rw) rw[n] = o.row;
+        n++;
+      }
+      k.mesh.count = n; k.mesh.visible = n > 0;
+      if (!n) continue;
+      const im = k.mesh.instanceMatrix; im.clearUpdateRanges(); im.addUpdateRange(0, n * 16); im.needsUpdate = true;
+      if (k.rows) { k.rows.clearUpdateRanges(); k.rows.addUpdateRange(0, n); k.rows.needsUpdate = true; }
+    }
+  }
+  dispose() {
+    for (const k of this.kinds.values()) { if (k.rows) k.mesh.geometry.dispose(); k.mesh.dispose(); }
+    this.kinds.clear(); this.group.removeFromParent();
+  }
+}

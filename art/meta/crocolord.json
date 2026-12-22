@@ -1,0 +1,90 @@
+{
+ "height": 7.8,
+ "radius": 1.9,
+ "eye": 6.2,
+ "length": 9.6,
+ "boss": true,
+ "walkSpeed": 2.9,
+ "attacks": {
+  "moonblade": {
+   "dur": 2.27,
+   "hit": [
+    1.09
+   ],
+   "shape": "arc",
+   "range": 6.2,
+   "arc": 210
+  },
+  "crosscut": {
+   "dur": 2.47,
+   "hit": [
+    1.05,
+    1.41
+   ],
+   "shape": "arc",
+   "range": 5.8,
+   "arc": 150
+  },
+  "palm": {
+   "dur": 2.27,
+   "hit": [
+    1.08
+   ],
+   "shape": "slam",
+   "fwd": 3.6,
+   "range": 3.2
+  },
+  "crescent": {
+   "dur": 2.8,
+   "hit": [
+    0.92,
+    1.32,
+    1.79
+   ],
+   "shape": "projectile",
+   "speed": 15,
+   "count": 1,
+   "spread": 0,
+   "range": 22,
+   "radius": 1.6
+  },
+  "eclipse": {
+   "dur": 2.67,
+   "hit": [
+    1.55
+   ],
+   "shape": "aoe",
+   "range": 15,
+   "count": 11,
+   "delay": 0.9
+  },
+  "devour": {
+   "dur": 3.27,
+   "hit": [
+    1.1,
+    1.5,
+    1.9,
+    2.27
+   ],
+   "shape": "circle",
+   "range": 12,
+   "pull": [
+    0.8,
+    2.2
+   ]
+  },
+  "skyfall": {
+   "dur": 2.53,
+   "hit": [
+    1.3
+   ],
+   "shape": "leap",
+   "range": 7,
+   "radius": 4.2,
+   "air": [
+    0.8,
+    1.3
+   ]
+  }
+ }
+}

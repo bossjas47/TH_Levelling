@@ -312,6 +312,20 @@ def _ortho(R):
     return np.stack([x, y, _cr(x, y)], -1)
 
 
+def thin(qs, deg):
+    """ลดคีย์: ช่วงที่ต่างจากการไล่ตรง ๆ ไม่ถึง deg องศา แทนด้วยค่าที่ไล่ตรง ตัวบีบไฟล์จะตัดคีย์กลางทิ้งเอง"""
+    lim, i, n = math.radians(deg), 0, len(qs)
+    while i < n - 2:
+        j = i + 2
+        while j < n and all(2 * math.acos(min(1.0, abs(qs[i].slerp(qs[j], (k - i) / (j - i)).dot(qs[k])))) < lim for k in range(i + 1, j)):
+            j += 1
+        j -= 1
+        for k in range(i + 1, j):
+            qs[k] = qs[i].slerp(qs[j], (k - i) / (j - i))
+        i = j
+    return qs
+
+
 class Flow:
     """ผสมกับ A.Humanoid / A.Beast: กระดูกที่ลงทะเบียนด้วย hang() จะแกว่งเองทุกคลิป  self.wind = ลมคงที่ (x, y, z) ม./วิ ตั้งก่อนสั่งคลิป"""
 
@@ -321,6 +335,7 @@ class Flow:
         self.wind, self.gust, self.calm, self.limp, self._loop, self._lev = (0, 0, 0), None, 1.0, None, False, None
         self.floor = 0.03
         self.rested = {}
+        self.slack = 0.5                                              # ความหนืดที่เหลือตอนหมดแรง (limp) เทียบปกติ
         self.sub, self.cyc = 5, 5                                     # ก้าวย่อยต่อเฟรม / รอบอุ่นเครื่องของคลิปวน
         ok, left = [], list(self.rig.bones)
         while left:
@@ -329,12 +344,13 @@ class Flow:
             left.remove(n)
         self.topo = ok
 
-    def hang(self, bones, stiff=20.0, hang=20.0, damp=5.0, drift=0.12, phase=0.0, rad=0.03, limit=60.0, ground=None, hit=None, ref=None):
+    def hang(self, bones, stiff=20.0, hang=20.0, damp=5.0, drift=0.12, phase=0.0, rad=0.03, limit=60.0, ground=None, hit=None, ref=None, spill=None):
         """bones = สายกระดูกจากโคนไปปลาย  stiff ดึงกลับรูปเดิมเทียบกระดูกแม่ / hang ห้อยตามแรงโน้มถ่วง / damp หนืด / drift ไหลเอื่อย
         limit = องศาที่งอได้มากสุดเทียบกระดูกแม่  (ทุกค่าใส่ค่าเดียวหรือ (โคน, ปลาย))
         ground = ระยะลอยจากพื้นของแกนกระดูก (รัศมีหาง)  hit = กลุ่มแคปซูลที่ชน เช่น ("leg",)  None = ทุกอัน
-        ref = วัดทิศพักเทียบกระดูกนี้แทนกระดูกแม่ (โคมห้อยใต้แขนที่ชูขึ้นเหนือหัว)"""
-        self.dyn.append(dict(bones=list(bones), stiff=stiff, hang=hang, damp=damp, drift=drift, phase=phase, rad=rad, limit=limit, ground=ground, hit=hit, ref=ref))
+        ref = วัดทิศพักเทียบกระดูกนี้แทนกระดูกแม่ (โคมห้อยใต้แขนที่ชูขึ้นเหนือหัว)
+        spill = ทิศ (x, y) ที่ชายผ้าแผ่ออกเมื่อกองถึงพื้น"""
+        self.dyn.append(dict(bones=list(bones), stiff=stiff, hang=hang, damp=damp, drift=drift, phase=phase, rad=rad, limit=limit, ground=ground, hit=hit, ref=ref, spill=spill))
         self._lev = None
         return self
 
@@ -384,12 +400,12 @@ class Flow:
                 g = lambda v: v if not hasattr(v, "__len__") else v[0] + (v[1] - v[0]) * l / max(1, k - 1)
                 p = rg.bones[n][0]
                 d = rg.tail(n) - rg.head(n)
-                lev[l].append((ci, n, p, rg.head(n) - rg.head(p), A._n(d), float(np.linalg.norm(d)), g(ch["stiff"]), g(ch["hang"]), g(ch["damp"]), g(ch["drift"]), ch["phase"], g(ch["rad"]), math.radians(g(ch["limit"])), g(ch["ground"]) if ch.get("ground") is not None else g(ch["rad"]) * 0.5, [1.0 if ch.get("hit") is None or c[5] in ch["hit"] else 0.0 for c in self.caps], ch.get("ref") or p))
+                lev[l].append((ci, n, p, rg.head(n) - rg.head(p), A._n(d), float(np.linalg.norm(d)), g(ch["stiff"]), g(ch["hang"]), g(ch["damp"]), g(ch["drift"]), ch["phase"], g(ch["rad"]), math.radians(g(ch["limit"])), g(ch["ground"]) if ch.get("ground") is not None else g(ch["rad"]) * 0.5, [1.0 if ch.get("hit") is None or c[5] in ch["hit"] else 0.0 for c in self.caps], ch.get("ref") or p, ch.get("spill") or (0, 0)))
         out = []
         for l, it in enumerate(lev):
             col = lambda i: np.array([x[i] for x in it], float)
             o = dict(ci=[x[0] for x in it], n=[x[1] for x in it], p=[x[2] for x in it], off=np.array([x[3] for x in it]), d0=np.array([x[4] for x in it]), L=col(5)[:, None],
-                     ka=col(6)[:, None], kb=col(7)[:, None], c=col(8)[:, None], amp=col(9), ph=col(10), rad=col(11), lim=col(12), gr=col(13), hit=np.array([x[14] for x in it], float).reshape(len(it), -1), q=[x[15] for x in it])
+                     ka=col(6)[:, None], kb=col(7)[:, None], c=col(8)[:, None], amp=col(9), ph=col(10), rad=col(11), lim=col(12), gr=col(13), hit=np.array([x[14] for x in it], float).reshape(len(it), -1), q=[x[15] for x in it], sp=np.array([(*x[16], 0.0) for x in it], float))
             if l:
                 pc = lev[l - 1]
                 o["par"] = np.array([[x[0] for x in pc].index(ci) for ci in o["ci"]])
@@ -467,7 +483,7 @@ class Flow:
                     e = ph + o["ph"] - l * 0.85
                     fl = np.stack([np.sin(e), 0.7 * np.sin(e * 1.0 + 1.3), 0.35 * np.cos(e * 1.0)], -1) * o["amp"][:, None] * self.calm + wd
                     x = X[l]
-                    acc = o["ka"] * km * (bs + o["L"] * dA - x) + o["kb"] * (2.6 - 1.6 * km) * (bs + o["L"] * dB - x) - o["c"] * (0.5 + 0.5 * km) * (V[l] - fl)
+                    acc = o["ka"] * km * (bs + o["L"] * dA - x) + o["kb"] * (2.6 - 1.6 * km) * (bs + o["L"] * dB - x) - o["c"] * (self.slack + (1 - self.slack) * km) * (V[l] - fl)
                     v = V[l] + acc * dt
                     xn = x + v * dt
                     for i1, j1, mx in o["lk"]:
@@ -495,6 +511,14 @@ class Flow:
                         q = dn - dA * ca_[:, None]
                         q = q / np.maximum(_len(q), 1e-9)
                         dn = np.where(bad[:, None], dA * np.cos(lim)[:, None] + q * np.sin(lim)[:, None], dn)
+                    if self.floor is not None:                # พื้นชนะทุกข้อจำกัด: ชายผ้าที่ยาวเกินแผ่ราบไปกับพื้น
+                        zl = np.clip((self.floor + o["gr"] - bs[:, 2]) / o["L"][:, 0], -1, 0.95)
+                        low = dn[:, 2] < zl
+                        if low.any():
+                            sw = o["sp"] @ y.T
+                            hz = np.where((o["sp"] != 0).any(1)[:, None], dn[:, :2] * 0.35 + sw[:, :2], dn[:, :2] + dA[:, :2] * 0.05)
+                            hz = hz / np.maximum(_len(hz), 1e-6) * np.sqrt(1 - zl * zl)[:, None]
+                            dn = np.where(low[:, None], np.concatenate([hz, zl[:, None]], 1), dn)
                     xn = bs + o["L"] * dn
                     V[l] = np.clip((xn - x) / dt, -30, 30)
                     X[l] = xn
@@ -525,6 +549,9 @@ class Flow:
                 quats[n].append(q)
             for n, v in (loc if isinstance(loc, dict) else {"hips": loc}).items():
                 locs.setdefault(n, []).append(v)
+        soft = {n for ch in self.dyn for n in ch["bones"]}
+        for n in quats:
+            thin(quats[n], 0.6 if n in soft else 0.15)
         act = A.write_action(rg.obj, name, quats, locs)
         self.actions.append(act)
         self.wind, self.gust, self.calm, self.limp, self.floor = (0, 0, 0), None, 1.0, None, 0.03
@@ -539,6 +566,29 @@ class Giant(Flow, A.Humanoid):
     def __init__(self, rig, toe=0.3, heel=0.1):
         super().__init__(rig)
         self.sole = (float(rig.head("foot.L")[2]), toe, heel)
+
+    TURN = (("rw", "ra"), ("lw", "la"))                             # คู่ทิศที่ต้องหมุนไปด้วยกัน (แกนด้าม, ทิศนิ้ว)
+
+    def _sample(self, ks, t):
+        """เหมือนไลบรารี แต่ทิศด้ามกับทิศนิ้วไล่เป็นการหมุนเดียว: แยกไล่แล้วสองทิศวิ่งมาทับกันกลางทาง มือจะพลิกในเฟรมเดียว"""
+        o, fk = A.Humanoid._sample(ks, t)
+        i = 0
+        while i < len(ks) - 1 and t > ks[i + 1][0] + 1e-9:
+            i += 1
+        if i < len(ks) - 1:
+            t0, t1 = ks[i][0], ks[i + 1][0]
+            w = A.EASE[ks[i + 1][1]](min(max((t - t0) / (t1 - t0) if t1 > t0 else 0, 0), 1))
+            a, b = ks[i][2], ks[i + 1][2]
+            for m, n in self.TURN:
+                if any(d.get(k) is None for d in (a, b) for k in (m, n)):
+                    continue
+                F0, F1 = A._frame(a[m], a[n]), A._frame(b[m], b[n])
+                ax, an = Matrix(F1 @ F0.T).to_quaternion().to_axis_angle()
+                if an > math.pi:
+                    ax, an = -ax, 2 * math.pi - an
+                F = np.array(Matrix.Rotation(an * w, 3, ax)) @ F0
+                o[m], o[n] = F[:, 1], F[:, 0]
+        return o, fk
 
     def pose(self, base=None, **kw):
         """ท่าเต็มจาก base + ช่องที่เปลี่ยน  ช่องตัวใหญ่ = พิกัดโลก (ขวา, หน้า, สูงจากพื้น): RH LH ตำแหน่งข้อมือ  RW LW RA LA RE LE ทิศ"""
