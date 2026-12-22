@@ -1,4 +1,4 @@
-/** ลานประลอง: เดี่ยว ทีม หรือตะลุมบอน จะพากองเงามาด้วยหรือไม่ก็ได้ ค่ารบปรับให้เท่ากันทุกคน */
+/** ลานประลอง: เดี่ยว ทีม หรือตะลุมบอน จะพาคณะเงามาด้วยหรือไม่ก็ได้ ค่ารบปรับให้เท่ากันทุกคน */
 import { Collider } from '../../shared/collide.ts';
 import { itemMods, rollItem } from '../../shared/data/items.ts';
 import { shadowStats, type Shadow } from '../../shared/data/shadows.ts';
@@ -18,12 +18,14 @@ const HEAT = 60, LIMIT = 130;
 /** ฝั่งที่คนน้อยกว่าได้แรงกับเลือดเพิ่ม (อัตราส่วนคน ยกกำลังค่านี้) */
 const EDGE = 0.9;
 /** ปรับ [แรง, เลือด] ของแต่ละอาชีพเฉพาะในลานประลอง แยกตามแบบการประลอง วัดด้วย tests/duel.ts */
-type Kind = 'solo' | 'army' | 'team' | 'ffa';
+type Kind = 'solo' | 'army' | 'team' | 'teamArmy' | 'ffa' | 'ffaArmy';
 export const TUNE: Record<Kind, Record<string, [number, number]>> = {
   solo: { assassin: [1, 1.04], boxer: [1.44, 1.41], guardian: [0.96, 1.02], glaive: [1.2, 1.22], ranger: [0.83, 0.85], mystic: [0.88, 0.85], healer: [1.06, 1.08] },
   army: { assassin: [1.21, 1.26], boxer: [1.43, 1.4], guardian: [1.04, 1.1], glaive: [1.4, 1.43], ranger: [0.83, 0.85], mystic: [0.67, 0.65], healer: [0.8, 0.82] },
-  team: { assassin: [1.14, 1.18], boxer: [1.44, 1.41], guardian: [1.25, 1.32], glaive: [1.21, 1.24], ranger: [0.85, 0.87], mystic: [0.86, 0.83], healer: [0.65, 0.67] },
-  ffa: { assassin: [1.62, 1.67], boxer: [1.81, 1.81], guardian: [0.84, 0.87], glaive: [1.55, 1.59], ranger: [0.5, 0.52], mystic: [0.82, 0.8], healer: [0.87, 0.89] },
+  team: { assassin: [1.11, 1.15], boxer: [1.42, 1.39], guardian: [1.19, 1.26], glaive: [1.16, 1.19], ranger: [0.85, 0.87], mystic: [0.93, 0.89], healer: [0.69, 0.71] },
+  teamArmy: { assassin: [1.18, 1.22], boxer: [1.51, 1.48], guardian: [1.31, 1.39], glaive: [1.26, 1.29], ranger: [0.83, 0.85], mystic: [0.79, 0.76], healer: [0.61, 0.63] },
+  ffa: { assassin: [1.53, 1.57], boxer: [1.77, 1.77], guardian: [0.85, 0.88], glaive: [1.45, 1.49], ranger: [0.48, 0.5], mystic: [0.89, 0.87], healer: [0.94, 0.96] },
+  ffaArmy: { assassin: [1.73, 1.79], boxer: [1.81, 1.81], guardian: [0.82, 0.84], glaive: [1.7, 1.74], ranger: [0.49, 0.51], mystic: [0.77, 0.76], healer: [0.82, 0.84] },
 };
 /** ทุกคนเลเวล 60 ของเกรดเดียวกัน แต่ยังคงสัดส่วนแต้มที่อัป สาย และสกิลติดตัวของตัวเอง */
 function fair(h: Hero, kind: Kind): Derived {
@@ -62,7 +64,7 @@ export class DuelZone extends Battle {
     this.players.set(p.id, p); p.zone = this; p.ready = false; p.clearFight();
     const s = this.sideOf.get(p.id);
     p.watch = !s; p.team = s ? s : 0;
-    p.d = fair(p.hero, this.lobby.mode === 'ffa' ? 'ffa' : this.sideOf.size > 2 ? 'team' : this.lobby.army ? 'army' : 'solo'); const e = (this.edge.get(p.team) ?? 1) ** EDGE; p.d.atk *= e; p.d.hp = Math.round(p.d.hp * e); p.hp = p.d.hp; p.mp = p.d.mp; p.ult = 0; p.lastV = '';
+    p.d = fair(p.hero, this.lobby.mode === 'ffa' ? (this.lobby.army ? 'ffaArmy' : 'ffa') : this.sideOf.size > 2 ? (this.lobby.army ? 'teamArmy' : 'team') : this.lobby.army ? 'army' : 'solo'); const e = (this.edge.get(p.team) ?? 1) ** EDGE; p.d.atk *= e; p.d.hp = Math.round(p.d.hp * e); p.hp = p.d.hp; p.mp = p.d.mp; p.ult = 0; p.lastV = '';
     this.spot(p);
     this.sendZone(p);
   }

@@ -270,7 +270,7 @@ export class Game {
     this.say(frenzy ? `เกต ${d.id} “${d.name}” คลั่ง! ${p.hero.name} ถูกดูดเข้าไปแล้ว ของข้างในดีกว่าปกติ` : `${p.hero.name} เปิดเกต ${d.id} “${d.name}” เลเวล ${lv}`, frenzy ? 'bad' : 'system');
     this.move(p, z);
   }
-  /** จัดกองเงาใหม่กลางเกต (เฉพาะตอนปลอดศัตรู) */
+  /** จัดคณะเงาใหม่กลางเกต (เฉพาะตอนปลอดศัตรู) */
   regroup(p: Player) { if (p.zone instanceof GateZone && p.ready) p.zone.regroup(p); }
 
   // ---------------------------------------------------------------- ประลอง

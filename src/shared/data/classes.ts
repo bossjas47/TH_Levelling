@@ -169,7 +169,7 @@ export const PASSIVES: { id: string; name: string; icon: string; per: Mods; desc
   { id: 'p1', name: 'วิชาอาวุธ', icon: 'blade', per: { atkP: 2 }, desc: 'พลังโจมตี +2 % ต่อระดับ' },
   { id: 'p2', name: 'กายเหล็ก', icon: 'heart', per: { hpP: 2, defP: 1.5 }, desc: 'เลือด +2 % ป้องกัน +1.5 % ต่อระดับ' },
   { id: 'p3', name: 'ใจนิ่ง', icon: 'calm', per: { regenMp: 0.5, cdr: 0.8 }, desc: 'ฟื้นมานา +0.5 คูลดาวน์ −0.8 % ต่อระดับ' },
-  { id: 'p4', name: 'วิชานายเงา', icon: 'crown', per: { might: 4 }, desc: 'พลังกองเงา +4 % ต่อระดับ' },
+  { id: 'p4', name: 'วิชานายเงา', icon: 'crown', per: { might: 4 }, desc: 'พลังคณะเงา +4 % ต่อระดับ' },
   { id: 'p5', name: 'มือฉลุ', icon: 'chisel', per: { carve: 1.5, loot: 2 }, desc: 'โอกาสฉลุเงา +1.5 ของดรอป +2 % ต่อระดับ' },
 ];
 export const SKILL_MAX = 10;

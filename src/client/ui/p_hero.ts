@@ -15,7 +15,7 @@ type Pend = Partial<StatMap>;
 const DERIVED: [string, (d: Derived) => number, (v: number) => string][] = [
   ['เลือด', (d) => d.hp, num], ['มานา', (d) => d.mp, num], ['พลังโจมตี', (d) => d.atk, num], ['ป้องกัน', (d) => d.def, num],
   ['โอกาสคริติคอล', (d) => d.crit, (v) => pct(v, 1)], ['ความแรงคริติคอล', (d) => d.critDmg, (v) => pct(v)], ['ความเร็วโจมตี', (d) => d.aspd, (v) => pct(v)], ['ความเร็วเดิน', (d) => d.move, (v) => `${v.toFixed(2)} ม./วิ`],
-  ['ลดคูลดาวน์', (d) => d.cdr, (v) => pct(v, 1)], ['แรงเสียหลัก', (d) => d.stagger, (v) => pct(v)], ['พลังกองเงา', (d) => d.might, (v) => pct(v)], ['โอกาสฉลุเงา', (d) => d.carve, (v) => `+${v.toFixed(1)} %`],
+  ['ลดคูลดาวน์', (d) => d.cdr, (v) => pct(v, 1)], ['แรงเสียหลัก', (d) => d.stagger, (v) => pct(v)], ['พลังคณะเงา', (d) => d.might, (v) => pct(v)], ['โอกาสฉลุเงา', (d) => d.carve, (v) => `+${v.toFixed(1)} %`],
   ['ของดรอป', (d) => d.loot, (v) => `+${v.toFixed(0)} %`], ['ฟื้นมานา', (d) => d.regenMp, (v) => `${v.toFixed(1)}/วิ`],
 ];
 const spend = (p: Pend) => STATS.reduce((n, k) => n + (p[k] ?? 0), 0);

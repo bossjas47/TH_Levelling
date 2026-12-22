@@ -6,7 +6,7 @@ export interface GateDef {
   /** [ชนิด, น้ำหนัก] */ mobs: [string, number][]; elites: string[]; boss: string;
   rooms: [number, number]; color: string; accent: string;
   /** ตำแหน่งในเมือง (x, y เหนือ) */ at: [number, number]; yaw: number; place: string;
-  intro: string; /** กลไกที่ต้องใช้กองเงา */ seal: { name: string; hint: string };
+  intro: string; /** กลไกที่ต้องใช้คณะเงา */ seal: { name: string; hint: string };
 }
 export const GATES: Record<GateId, GateDef> = {
   E: { id: 'E', name: 'ตลาดหลังฝน', sub: 'ตลาดนัดกลางคืนที่จมลงท่อ', mood: 'E', kit: 'kit_E', lv: [1, 12], mobs: [['slime', 4], ['soidog', 4], ['ratman', 4]], elites: ['ratman'], boss: 'monitor', rooms: [4, 5], color: '#9dff8a', accent: '#ff7d33', at: [62, -16], yaw: 0, place: 'ปากซอยเยาวราช',

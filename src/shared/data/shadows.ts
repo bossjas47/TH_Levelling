@@ -12,7 +12,7 @@ export interface Shadow {
 }
 export const STAR_MAX = 5;
 export const ARMY_BASE = 30;
-/** จุกองเงาได้กี่ตน */
+/** จุคณะเงาได้กี่ตน */
 export const armyCap = (level: number) => ARMY_BASE + Math.floor(level / 2);
 /** พาออกรบได้กี่ตน ตามจำนวนผู้เล่นในเกต (ไม่ให้ฉากแน่นเกิน) */
 export function fieldCap(players: number, level: number, slots: number): number {
@@ -51,7 +51,7 @@ export function gradeCap(k: string): number {
 export const promoteCost = (s: Shadow) => ({ shard: 8 * (s.g + 1) * (s.g + 1), gold: 200 * (s.g + 1) * (s.g + 2) });
 export const releaseShards = (s: Shadow) => 1 + s.g * s.g * 2 + s.s;
 
-/** คำสั่งกองเงา */
+/** คำสั่งคณะเงา */
 export const ORDERS = [
   { id: 'follow', name: 'ตามนาย', icon: 'follow' }, { id: 'attack', name: 'รุมเป้าหมาย', icon: 'sword' }, { id: 'hold', name: 'ยึดจุด', icon: 'flag' },
   { id: 'guard', name: 'คุ้มกัน', icon: 'shield' }, { id: 'free', name: 'บุกอิสระ', icon: 'swarm' }, { id: 'recall', name: 'เรียกกลับเข้าเงา', icon: 'recall' },
