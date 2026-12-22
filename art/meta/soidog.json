@@ -1,0 +1,17 @@
+{
+ "height": 1.2,
+ "radius": 0.36,
+ "eye": 0.95,
+ "walkSpeed": 5.1,
+ "attacks": {
+  "attack1": {
+   "dur": 0.93,
+   "hit": [
+    0.45
+   ],
+   "shape": "leap",
+   "range": 3.4,
+   "radius": 0.8
+  }
+ }
+}

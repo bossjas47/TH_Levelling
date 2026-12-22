@@ -9,7 +9,7 @@ import model as M  # noqa: E402
 import sculpt as S  # noqa: E402
 
 NAME = "soidog"
-PAL = {0: "#3a3947", 1: "#22212b", 2: "#a59cad", 3: "#6a1626", 4: "#efe6cf", 5: "#a3262f", 6: "#574f63", 20: "#83828f", 24: "#c8ff6a", 25: "#7dff9a"}
+PAL = {0: "#434154", 1: "#24232e", 2: "#b3aabb", 3: "#6a1626", 4: "#efe6cf", 5: "#a3262f", 6: "#574f63", 20: "#83828f", 24: "#c8ff6a", 25: "#7dff9a"}
 
 BONES = {
     "root": (None, (0, 0, 0), (0, 0.12, 0)),
@@ -99,6 +99,8 @@ def build():
         bn = "chest" if y < -0.06 else ("spine" if y < 0.20 else "hips")
         o = [(-0.045, -0.03), (0.050, -0.03), (0.075, h * 0.55), (0.105, h), (0.030, h * 0.62)]
         m.add(S.slab(o, 0.022, 2, "yz", 0.007, (0, y, z), edge=6), bone=bn)
+        if 0.05 < t < 0.75:                                                # รอยแยกเรืองที่โคนใบมีด: จุดเด่นเวลามองจากหลัง-บน
+            m.add(S.slab([(-0.020, 0.0), (0.0, 0.007), (0.030, 0.0), (0.0, -0.007)], 0.008, 24, "xy", 0, (0, 0, 0)).xform(S.rot_xyz((0, 26, 82)), (0.030, y + 0.034, z + 0.004)), bone=bn, mir=True)
         if 0.15 < t < 0.8:
             q = [(p[0] * 0.75, p[1] * 0.62) for p in o]
             m.add(S.slab(q, 0.016, 6, "yz", 0.005, (0, 0, 0), edge=2).xform(S.rot_xyz((0, 34, 0)), (0.052, y + 0.02, z - 0.022)), bone=bn, mir=True)
@@ -133,6 +135,8 @@ def build():
                      K(0.62, "out", body=(0, 0, 0.0), chest=(0, -8, 0), neck=(0, -30, 0), head=(0, -26, 0), jaw=(40,), tail=(0, 40)), K(0.95, "io", base=stalk)])
     A.clear_pose(rig.obj)
     M.save_blend(NAME)
+    M.write_meta(NAME, dict(height=1.2, radius=0.36, eye=0.95, walkSpeed=5.1, attacks=dict(          # 0.86 / (0.36 x 0.467)
+        attack1=dict(dur=0.93, hit=[0.45], shape="leap", range=3.4, radius=0.8))))
     print(NAME, "tris", ob["tris"], "KB", M.export_glb(NAME, [rig.obj, ob]) // 1024)
 
 

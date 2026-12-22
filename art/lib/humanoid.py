@@ -169,7 +169,7 @@ def stride(h, name, dur, base, step=0.36, lift=0.26, lean=14, bounce=0.035, sink
     hold = hold or ()
 
     def foot(q):
-        s = math.sin(q)
+        s = -math.sin(q)  # เท้าลอยตอนเหวี่ยงจากหลังมาหน้า ติดพื้นตอนถอยจากหน้าไปหลัง
         return step * math.cos(q), 0.085 + max(0, s) * lift, (max(0, s) * 58 - 8 * max(0, math.cos(q)) - 6)
 
     def fn(p):
@@ -180,7 +180,7 @@ def stride(h, name, dur, base, step=0.36, lift=0.26, lean=14, bounce=0.035, sink
         d = dict(b)
         hx = b["hip"]
         d["hip"] = (hx[0], hx[1] + 0.03, hx[2] - sink + bounce * 2 * abs(math.sin(a)) * 0.5)
-        d["hrot"] = (b["hrot"][0] * 0.3 + twist * 0.5 * c, lean, 3.0 * math.sin(a))
+        d["hrot"] = (b["hrot"][0] * 0.3 + twist * 0.5 * c, lean, -3.0 * math.sin(a))
         ch = b["chest"]
         d["chest"] = (ch[0] * 0.3 - twist * c, ch[1] * 0.3 + lean * 0.5, 0)
         d["head"] = (twist * 0.5 * c, -(lean * 1.25) if headup is None else headup, 0)

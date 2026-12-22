@@ -1,0 +1,28 @@
+{
+ "height": 1.0,
+ "radius": 0.55,
+ "eye": 0.62,
+ "walkSpeed": 1.4,
+ "attacks": {
+  "attack1": {
+   "dur": 1.1,
+   "hit": [
+    0.6
+   ],
+   "shape": "leap",
+   "range": 2.6,
+   "radius": 0.9
+  },
+  "attack2": {
+   "dur": 1.0,
+   "hit": [
+    0.5
+   ],
+   "shape": "projectile",
+   "speed": 9,
+   "count": 1,
+   "spread": 0,
+   "range": 11
+  }
+ }
+}

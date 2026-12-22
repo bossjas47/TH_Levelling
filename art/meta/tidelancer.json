@@ -1,0 +1,39 @@
+{
+ "height": 3.1,
+ "radius": 0.75,
+ "eye": 2.65,
+ "walkSpeed": 2.93,
+ "attacks": {
+  "attack1": {
+   "dur": 1.63,
+   "hit": [
+    0.88
+   ],
+   "shape": "line",
+   "range": 5.0,
+   "width": 1.1
+  },
+  "attack2": {
+   "dur": 1.73,
+   "hit": [
+    0.92
+   ],
+   "shape": "arc",
+   "range": 4.2,
+   "arc": 200
+  },
+  "attack3": {
+   "dur": 2.07,
+   "hit": [
+    1.17
+   ],
+   "shape": "leap",
+   "range": 6.0,
+   "radius": 2.6,
+   "air": [
+    0.66,
+    1.17
+   ]
+  }
+ }
+}
