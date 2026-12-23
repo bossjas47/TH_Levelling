@@ -12,6 +12,8 @@
     "test": "vitest run",
     "cf:dev": "npm run build && wrangler dev",
     "cf:deploy": "npm run build && wrangler deploy",
+    "cf:pack": "npm run build && node tools/pack-files.mjs",
+    "cf:deploy:one": "npm run cf:pack && wrangler deploy -c wrangler.one.jsonc",
     "models": "node tools/pack-models.mjs",
     "thumbs": "node tools/thumbs.mjs"
   },

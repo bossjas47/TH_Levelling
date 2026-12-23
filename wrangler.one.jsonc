@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // แอปเดียวกับ wrangler.jsonc แต่รวมไฟล์เกมไว้ในตัวแอป ใช้เมื่อเครื่องที่สั่งขึ้นอัปไฟล์แยกไม่ได้ (เช่น Claude Code บนเว็บ)
+  // สลับไปมาระหว่างสองแบบได้ ข้อมูลผู้เล่นอยู่ที่เดิม
+  "name": "ngao-phra-nakhon",
+  "main": "src/server/worker.one.ts",
+  "compatibility_date": "2026-12-01",
+  "rules": [{ "type": "Data", "globs": ["**/*.bin"], "fallthrough": true }],
+  "durable_objects": { "bindings": [{ "name": "CITY", "class_name": "City" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["City"] }],
+  "observability": { "enabled": false }
+}

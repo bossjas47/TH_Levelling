@@ -9,7 +9,9 @@
     ]
   },
   "include": [
-    "src/server/worker.ts"
+    "src/server/worker.ts",
+    "src/server/worker.one.ts",
+    "src/server/bin.d.ts"
   ],
   "exclude": []
 }
