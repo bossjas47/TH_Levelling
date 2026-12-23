@@ -77,8 +77,8 @@ export class Mate {
   drop() { this.gone = true; this.a?.dispose(); this.a = null; }
 }
 
-export interface Opts { tier: Tier | 'auto'; all: number; sfx: number; mus: number; sens: number; invert: boolean; shake: number; theatre: boolean; dist: number; numbers: boolean }
-export const DEFAULTS: Opts = { tier: 'auto', all: 0.8, sfx: 0.9, mus: 0.55, sens: 1, invert: false, shake: 1, theatre: true, dist: 6, numbers: true };
+export interface Opts { tier: Tier | 'auto'; all: number; sfx: number; mus: number; sens: number; invert: boolean; shake: number; theatre: boolean; dist: number; numbers: boolean; /** วาดเกินรีเฟรชของจอได้ */ free: boolean; /** ไม่ลดความละเอียดเอง */ sharp: boolean }
+export const DEFAULTS: Opts = { tier: 'auto', all: 0.8, sfx: 0.9, mus: 0.55, sens: 1, invert: false, shake: 1, theatre: true, dist: 6, numbers: true, free: false, sharp: false };
 
 export class Game implements Host {
   readonly view: View; readonly net = new Net(); readonly sound = new Sound(); readonly input: Input; readonly fx: Fx; readonly units: Units; readonly cam: CamRig;
@@ -97,11 +97,11 @@ export class Game implements Host {
     this.fx.sound = (id, x, z, v) => this.sound.play(id, x, z, v); this.fx.ground = (x, z) => this.stage?.yAt(x, z) ?? 0;
     this.units.aura = (pid) => this.peer(pid)?.look.aura ?? 0; this.units.onBoss = (u) => { this.boss = u; };
     this.net.onMsg = (m) => this.msg(m); this.net.onSnap = (t, l) => this.snap(t, l); this.net.onState = (s, why) => this.ui.net(s, why);
-    this.apply(opts); addEventListener('resize', () => this.view.resize());
+    this.apply(opts); addEventListener('resize', () => this.view.moved());
   }
   apply(o: Opts) {
     const t = o.tier === 'auto' ? guessTier() : o.tier; if (t !== this.view.q.tier) { this.view.quality(QUALITY[t]); this.units.outline = this.view.q.outline; if (this.stage) this.stage.enter(this.view); }
-    this.opts = o; Object.assign(this.sound.vol, { all: o.all, sfx: o.sfx, mus: o.mus }); this.sound.levels(); this.cam.sens = o.sens; this.cam.invert = o.invert ? -1 : 1; this.cam.dist = o.dist; this.fx.shakeOn = o.shake; this.fx.theatreOn = o.theatre; this.fx.nums.mesh.visible = o.numbers;
+    this.opts = o; this.view.pace.auto = !o.sharp; Object.assign(this.sound.vol, { all: o.all, sfx: o.sfx, mus: o.mus }); this.sound.levels(); this.cam.sens = o.sens; this.cam.invert = o.invert ? -1 : 1; this.cam.dist = o.dist; this.fx.shakeOn = o.shake; this.fx.theatreOn = o.theatre; this.fx.nums.mesh.visible = o.numbers;
   }
   peer(id: number) { return this.peers.find((p) => p.id === id); }
   actor(id: number): Actor | null { return id === this.id ? this.me?.av ?? null : this.mates.get(id)?.a ?? null; }
@@ -118,15 +118,21 @@ export class Game implements Host {
   login(l: Login) { this.net.connect(l); }
 
   // ================================================================ วงรอบ
-  run() { this.last = performance.now(); requestAnimationFrame(this.frame); }
-  private frame = (T: number) => {
-    requestAnimationFrame(this.frame); const real = clamp((T - this.last) / 1000, 0.001, 0.1); this.last = T;
-    if (!this.busyLoad) this.view.pace(real); // เปลี่ยนขนาดผืนภาพจะล้างจอ ต้องทำก่อนวาด
+  /** ไม่มีเพดานเฟรมเรต: ปกติวาดทุกครั้งที่จอรีเฟรช (60 ถึง 240 Hz ตามจอ) โหมดไม่จำกัดวาดต่อทันทีที่การ์ดจอว่าง */
+  run() {
+    this.last = this.beat = performance.now(); this.chan.port1.onmessage = () => this.spin();
+    const vsync = (T: number) => { requestAnimationFrame(vsync); this.view.pace.vsync((T - this.beat) / 1000); this.beat = T; if (!this.loose) this.frame(T); else if (!this.spinning) { this.spinning = true; this.spin(); } }; requestAnimationFrame(vsync);
+  }
+  private beat = 0; private chan = new MessageChannel(); private spinning = false; private get loose() { return this.opts.free && !this.busyLoad && !document.hidden; }
+  private spin() { if (!this.loose) { this.spinning = false; return; } const t = performance.now(); if (t - this.last >= 1 && this.view.ready()) { this.frame(t); this.view.mark(); } this.chan.port2.postMessage(0); }
+  private frame(T: number) {
+    const real = clamp((T - this.last) / 1000, 0.001, 0.1); this.last = T;
+    if (!this.show && (this.busyLoad || !this.me)) this.view.pace.fresh(); else if (this.view.pace.frame(real)) this.view.resize(); // เปลี่ยนขนาดผืนภาพจะล้างจอ ต้องทำก่อนวาด
     this.net.tick(); this.input.poll(real);
     if (this.show) { this.show.update(real); this.view.draw(this.show.scene, real); }
     else if (this.me && !this.busyLoad) this.play(real);
     this.ui.frame(real);
-  };
+  }
   private play(real: number) {
     const me = this.me!, S = this.stage, fx = this.fx, v = this.view, now = this.net.now(), av = me.av, [lx, ly, wh] = this.input.look();
     if (this.ui.wheel.open) this.ui.wheel.feed(lx, ly); else this.cam.look(lx, ly); if (wh && !this.ui.wheel.open) { this.opts.dist = this.cam.dist = clamp(this.cam.dist + wh * 0.4, 3.2, 9.5); }
@@ -239,7 +245,7 @@ export class Game implements Host {
 
   // ================================================================ เปลี่ยนฉาก
   private async enter(m: Msg<'zone'>) {
-    const n = ++this.loadN, same = this.zone?.id === m.id && m.k === 'gate' && this.stage instanceof GateStage, old = this.stage, g = m.g ? GATES[m.g] : null; this.zone = m; this.busyLoad = true; this.input.reset(); this.stopCarve(); this.ui.close();
+    const n = ++this.loadN, same = this.zone?.id === m.id && m.k === 'gate' && this.stage instanceof GateStage, old = this.stage, g = m.g ? GATES[m.g] : null; this.zone = m; this.busyLoad = true; this.view.screen(); this.input.reset(); this.stopCarve(); this.ui.close();
     this.ui.load(true, g ? `เกต ${g.id} · ${g.name}` : m.k === 'duel' ? 'ลานประลอง' : 'พระนคร', g?.intro ?? (m.k === 'duel' ? 'วัดกันที่ฝีมือ ค่าสถานะของทุกคนถูกปรับให้เท่ากัน' : ''), g ? this.gateIcon(g.id) : m.k === 'duel' ? 'duel' : 'crown');
     for (const x of this.mates.values()) x.drop(); this.mates.clear(); this.units.clear(); this.fx.clear(); this.corpses.clear(); this.fields.clear(); this.seal = null; this.boss = null; this.act = null; this.frozen = false; this.fell = this.out = 0; this.sat = false; this.hostile = m.k === 'duel'; this.ui.fall(false); this.ui.wipe(false); if (!same) { this.opened.clear(); this.cleared = null; }
     try {

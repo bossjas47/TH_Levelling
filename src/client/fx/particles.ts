@@ -55,7 +55,7 @@ void main() { float K = floor( vK + 0.5 ); float r = length( vP ), a = 0.0, o = 
     s[i + 10] = o.color.r; s[i + 11] = o.color.g; s[i + 12] = o.color.b; s[i + 13] = o.a ?? 1; s[i + 14] = o.k; s[i + 15] = o.grav ?? 0; s[i + 16] = o.drag ?? 0; s[i + 17] = o.rot ?? 0; s[i + 18] = o.spin ?? 0; s[i + 19] = o.len ?? 0.05;
   }
   update(dt: number) {
-    const s = this.s, A = this.A, B = this.B, C = this.C;
+    const s = this.s, A = this.A, B = this.B, C = this.C, rub = Math.exp(-55 * dt);
     for (let j = 0; j < this.n; j++) {
       let i = j * F;
       s[i + 6]! -= dt;
@@ -64,7 +64,7 @@ void main() { float K = floor( vK + 0.5 ); float r = length( vP ), a = 0.0, o = 
       const dr = Math.exp(-s[i + 16]! * dt);
       s[i + 3]! *= dr; s[i + 4] = s[i + 4]! * dr - s[i + 15]! * dt; s[i + 5]! *= dr;
       if (s[i + 14] !== 9) { s[i]! += s[i + 3]! * dt; s[i + 1]! += s[i + 4]! * dt; s[i + 2]! += s[i + 5]! * dt; }
-      if (s[i + 1]! < 0.03 && s[i + 15]! > 0) { s[i + 1] = 0.03; s[i + 3]! *= 0.4; s[i + 5]! *= 0.4; s[i + 4] = Math.abs(s[i + 4]!) * 0.3; }
+      if (s[i + 1]! < 0.03 && s[i + 15]! > 0) { s[i + 1] = 0.03; s[i + 3]! *= rub; s[i + 5]! *= rub; s[i + 4] = Math.abs(s[i + 4]!) * 0.3; }
       s[i + 17]! += s[i + 18]! * dt;
       const t = 1 - s[i + 6]! / s[i + 7]!, k = s[i + 14]!, q = j * 4, sz = s[i + 8]! * (1 + s[i + 9]! * t);
       A[q] = s[i]!; A[q + 1] = s[i + 1]!; A[q + 2] = s[i + 2]!; A[q + 3] = k === 1 || k === 8 ? sz * (1 - t * 0.7) : sz;

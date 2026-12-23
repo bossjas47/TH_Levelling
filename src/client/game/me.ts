@@ -157,7 +157,7 @@ export class Me {
     if (av.down) this.mv = MV.down;
     if (this.kb) { const k = Math.min(real, this.kb.t); nx += this.kb.dx * k; nz += this.kb.dz * k; if ((this.kb.t -= real) <= 0) this.kb = null; }
     // ---- ชนตัวศัตรู (ม้วนและพุ่งทะลุได้)
-    if (!this.roll && !w?.A.def?.iv) for (const f of this.foes) { if (!(f instanceof Unit) || (f.meta.hover ?? 0) > 1.2) continue; const q = Math.min(f.r * 0.82, 2.2) + R * 0.6, dx = nx - f.x, dz = nz - f.z, d = Math.hypot(dx, dz); if (d < q && d > 1e-3) { const k = Math.min(q - d, 9 * Math.max(dt, 0.004)) / d; nx += dx * k; nz += dz * k; } }
+    if (!this.roll && !w?.A.def?.iv) for (const f of this.foes) { if (!(f instanceof Unit) || (f.meta.hover ?? 0) > 1.2) continue; const q = Math.min(f.r * 0.82, 2.2) + R * 0.6, dx = nx - f.x, dz = nz - f.z, d = Math.hypot(dx, dz); if (d < q && d > 1e-3) { const k = Math.min(q - d, 9 * Math.max(dt, real * 0.25)) / d; nx += dx * k; nz += dz * k; } }
     const p = { x: this.x, z: this.z }; col.move(p, nx, nz, R); av.x = p.x; av.z = p.z; const y = g.stage.yAt(p.x, p.z); av.y += (y - av.y) * Math.min(1, real * 14); av.speed = sp; av.mv = this.mv;
     this.track(); for (const b of this.bufHits.values()) g.net.send({ t: 'hit', n: b.n, h: b.h, e: b.e, p: this.doing?.n === b.n ? this.doing.p : undefined }); this.bufHits.clear();
     if (this.slowmo > 0) this.slowmo -= real;

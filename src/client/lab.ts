@@ -11,7 +11,7 @@ import { DuelStage, GateStage, HubStage, type Stage } from './game/stage.ts';
 
 interface Shot { s: string; cam: [number, number, number]; at: [number, number, number]; fov?: number; t?: number; rel?: string; theatre?: number; heroes?: { cls: string; x: number; z: number; yaw?: number; clip?: string; t?: number; look?: Partial<Look> }[]; mobs?: { m: string; x: number; z: number; yaw?: number; clip?: string; t?: number; shadow?: number; scale?: number }[]; js?: string }
 const v = new View(document.getElementById('c') as HTMLCanvasElement, QUALITY[(new URLSearchParams(location.search).get('q') as Tier) ?? 'high']);
-v.auto = false;
+v.pace.auto = false;
 const stages = new Map<string, Stage>();
 async function stage(s: string): Promise<Stage> {
   let o = stages.get(s);
